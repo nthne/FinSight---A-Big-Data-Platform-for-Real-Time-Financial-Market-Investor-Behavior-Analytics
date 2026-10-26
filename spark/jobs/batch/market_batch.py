@@ -16,6 +16,12 @@ from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 from spark.lib.aggregations import weighted_population_volatility
+from spark.lib.preprocessing import (
+    OutlierPolicy,
+    build_quality_report,
+    fill_daily_gaps,
+    flag_price_outliers,
+)
 from spark.lib.quality import validate_and_normalize
 from spark.jobs.batch.portfolio_batch import build_portfolio_analytics
 
@@ -97,6 +103,9 @@ def build_market_analytics(
         raise ValueError("rolling_rows must be at least 2")
 
     quotes = silver.filter(F.col("event_type") == "market_quote")
+    if "is_price_outlier" in silver.columns:
+        # Flagged quotes stay in Silver for audit but never shape Gold metrics.
+        quotes = quotes.filter(~F.col("is_price_outlier"))
     ordered = Window.partitionBy("asset_symbol").orderBy("event_time", "event_id")
     rolling = ordered.rowsBetween(-(rolling_rows - 1), Window.currentRow)
     rolling_price_stddev = F.stddev_samp("close_price").over(rolling)
@@ -266,8 +275,14 @@ def run_batch(
     rolling_rows = (config or {}).get("market_rolling_rows", 5)
     if isinstance(rolling_rows, bool) or not isinstance(rolling_rows, int):
         raise ValueError("configuration market_rolling_rows must be an integer")
+    outlier_policy = OutlierPolicy.from_config(config)
+    max_fill_days = (config or {}).get("max_fill_days", 3)
+    late_arrival_seconds = (config or {}).get("late_arrival_seconds", 600)
+    for key, value in (("max_fill_days", max_fill_days), ("late_arrival_seconds", late_arrival_seconds)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"configuration {key} must be a non-negative integer")
     silver, rejected = validate_and_normalize(bronze, known_symbols=known_symbols)
-    silver = silver.persist()
+    silver = flag_price_outliers(silver, outlier_policy).persist()
     try:
         silver_count = silver.count()
         rejected_count = rejected.count()
@@ -290,8 +305,20 @@ def run_batch(
         rejected.write.mode("overwrite").option("compression", "snappy").partitionBy(
             "event_type", "event_date"
         ).parquet(rejected_path)
+        outliers = silver.filter(F.col("is_price_outlier"))
+        outlier_count = outliers.count()
+        outliers_path = f"{output_root.rstrip('/')}/quality/outliers/run_id={run_id}"
+        outliers.write.mode("overwrite").option("compression", "snappy").partitionBy(
+            "event_type", "event_date"
+        ).parquet(outliers_path)
 
         outputs = build_market_analytics(silver, rolling_rows=rolling_rows)
+        outputs["market_daily_filled"] = fill_daily_gaps(
+            outputs["market_daily"], max_fill_days=max_fill_days
+        )
+        outputs["data_quality_daily"] = build_quality_report(
+            silver, rejected, late_arrival_seconds=late_arrival_seconds
+        )
         portfolio_outputs = build_portfolio_analytics(silver)
         outputs.update(portfolio_outputs)
         output_paths: dict[str, str] = {}
@@ -321,9 +348,16 @@ def run_batch(
             "rejected_rows": rejected_count,
             "accepted_by_event_type": accepted_by_type,
             "rejected_by_rule_and_source": rejected_by_rule_and_source,
+            "price_outlier_rows": outlier_count,
+            "preprocessing": {
+                "outliers": outlier_policy.as_dict(),
+                "max_fill_days": max_fill_days,
+                "late_arrival_seconds": late_arrival_seconds,
+            },
             "completed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "silver_path": silver_path,
             "rejected_path": rejected_path,
+            "outliers_path": outliers_path,
             "output_paths": output_paths,
         }
         metadata_path = f"{output_root.rstrip('/')}/_runs/{run_id}"

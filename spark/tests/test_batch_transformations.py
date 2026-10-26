@@ -162,6 +162,16 @@ def test_batch_run_writes_idempotent_run_outputs_and_metadata(spark, tmp_path):
         "source": "pytest",
         "api_token": "[REDACTED]",
     }
-    assert set(metadata["output_paths"]) >= {"market_daily", "portfolio_risk"}
-    assert spark.read.parquet(metadata["output_paths"]["market_daily"]).count() == 3
+    assert set(metadata["output_paths"]) >= {
+        "market_daily",
+        "market_daily_filled",
+        "data_quality_daily",
+        "portfolio_risk",
+    }
+    # Three AAPL quotes on one day aggregate to a single (event_date, asset) row.
+    assert spark.read.parquet(metadata["output_paths"]["market_daily"]).count() == 1
+    assert metadata["price_outlier_rows"] == 0
+    assert metadata["preprocessing"]["max_fill_days"] == 3
+    quality = spark.read.parquet(metadata["output_paths"]["data_quality_daily"])
+    assert quality.agg(F.sum("received")).first()[0] == 10
     assert spark.read.text(f"{output_path}/_runs/deterministic-test").count() == 1

@@ -63,9 +63,11 @@ Outputs:
   deduplicated by event ID.
 - `quality/rejected/run_id=<run-id>/...`: invalid and duplicate rows with a
   stable `quality_error` code and original Bronze fields.
+- `quality/outliers/run_id=<run-id>/...`: valid quotes flagged as price
+  outliers (kept in Silver with `is_price_outlier`, excluded from Gold).
 - `gold/<dataset>/run_id=<run-id>/...`: market time series/daily summaries,
-  rollup/cube, source pivot, long-form metrics, portfolio risk and user
-  behavior features.
+  rollup/cube, source pivot, long-form metrics, `market_daily_filled`,
+  `data_quality_daily`, portfolio risk and user behavior features.
 - `_runs/<run-id>`: one JSON line with input partitions, counts, configuration,
   code version, accepted event-type/rejected-rule counters and output
   locations.
@@ -81,6 +83,30 @@ and persists the normalized frame only while its dependent outputs are built.
 `market_rolling_rows` controls the observation count in rolling market
 statistics; the example config also supplies the allowlist used for unknown
 symbol rejection. The session time zone is pinned to UTC by the batch runner.
+
+## Preprocessing between Silver and Gold
+
+`spark/lib/preprocessing.py` handles rows that are valid but problematic:
+
+- **Price outliers (Hampel filter).** Each quote is compared with the median
+  of the previous `outlier_window_rows` quotes of its asset, in units of
+  1.4826 × MAD. A score above `outlier_threshold` flags it; with a flat
+  history (MAD = 0) a relative jump above `outlier_flat_jump` flags it; fewer
+  than `outlier_min_history` previous quotes are never flagged. Flagged
+  quotes stay in Silver (`price_reference`, `price_outlier_score`,
+  `is_price_outlier`), are copied to `quality/outliers` and are excluded from
+  every Gold market dataset.
+- **Daily gaps.** `market_daily_filled` has one row per asset and calendar day
+  between its first and last quote. Missing days are forward-filled from the
+  last close for at most `max_fill_days` days; `fill_status` is `observed`,
+  `forward_filled` or `missing`, so imputed values are never shown as data.
+- **Quality report.** `data_quality_daily` counts, per date, source and event
+  type: received, accepted, rejected per `quality_error`, rejection rate,
+  late arrivals (ingestion more than `late_arrival_seconds` after the event)
+  and price outliers.
+
+The run metadata records `price_outlier_rows` and the preprocessing settings.
+Tests: `spark/tests/test_preprocessing.py`.
 
 ## Advanced analytics and plan evidence
 
