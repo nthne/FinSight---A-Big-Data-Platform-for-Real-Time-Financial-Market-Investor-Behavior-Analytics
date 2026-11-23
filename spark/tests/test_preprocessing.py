@@ -59,6 +59,27 @@ def test_flat_history_uses_the_relative_jump_rule(spark):
     assert [r.is_price_outlier for r in msft] == [False] * 6 + [True, False]
 
 
+def test_centered_window_does_not_flag_a_steady_trend(spark):
+    # +4 % per quote for 15 quotes: the previous-only window sees each new price
+    # as an outlier; neighbours on both sides follow the trend.
+    prices = [100.0] * 12 + [round(100 * 1.04**k, 4) for k in range(1, 16)] + [round(100 * 1.04**15, 4)] * 12
+    events = [quote(f"trend-{i}", "AAPL", at(i), p) for i, p in enumerate(prices)]
+    silver, _ = validate_and_normalize(bronze_frame(spark, events))
+    trailing = flag_price_outliers(silver).filter("is_price_outlier").count()
+    centered = flag_price_outliers(silver, OutlierPolicy(centered=True)).filter("is_price_outlier").count()
+    assert (trailing, centered) == (8, 0)
+
+
+def test_min_jump_ignores_small_moves_with_a_tiny_mad(spark):
+    # Almost constant history (MAD 0.01) then +2 %: robust z-score ~ 135, but below the 10 % floor.
+    prices = [100.0, 100.01, 99.99, 100.0, 100.02, 99.98, 100.0, 102.0]
+    events = [quote(f"calm-{i}", "MSFT", at(i), p) for i, p in enumerate(prices)]
+    silver, _ = validate_and_normalize(bronze_frame(spark, events))
+    last = flag_price_outliers(silver).orderBy(F.desc("event_time")).first()
+    assert last.price_outlier_score > 100 and last.is_price_outlier is False
+    assert flag_price_outliers(silver, OutlierPolicy(min_jump=0.0)).orderBy(F.desc("event_time")).first().is_price_outlier
+
+
 def test_non_quote_events_pass_through_unflagged(spark):
     trades = flagged_silver(spark).filter(F.col("event_type") == "trade_executed").collect()
     assert len(trades) == 1 and trades[0].is_price_outlier is False and trades[0].price_outlier_score is None

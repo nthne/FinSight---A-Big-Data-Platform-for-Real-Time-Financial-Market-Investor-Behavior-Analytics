@@ -40,21 +40,33 @@ class OutlierPolicy:
     min_history: int = 5
     # Used when the history is flat (MAD = 0): relative jump that is flagged.
     flat_jump: float = 0.2
+    # A flagged quote must also be this far from the median, relative to it.
+    # On minute-level crypto the MAD of 20 quotes is tiny, so a robust z-score
+    # alone flags ordinary 1-2 % moves (about 5 % of genuine BTC/ETH quotes in
+    # the data-quality lab). 10 % is above any legal HOSE daily move (7 %).
+    min_jump: float = 0.1
+    # False: compare with the previous ``window_rows`` quotes only (what a
+    # streaming job can see). True: half the window before and half after,
+    # the classic centred Hampel filter; a batch job can look ahead, and a
+    # sustained trend is then no longer mistaken for a spike.
+    centered: bool = False
 
     def __post_init__(self) -> None:
         if self.window_rows < 2 or self.min_history < 1 or self.min_history > self.window_rows:
             raise ValueError("outlier window_rows must be >= 2 and 1 <= min_history <= window_rows")
-        if self.threshold <= 0 or self.flat_jump <= 0:
-            raise ValueError("outlier threshold and flat_jump must be positive")
+        if self.threshold <= 0 or self.flat_jump <= 0 or self.min_jump < 0:
+            raise ValueError("outlier threshold and flat_jump must be positive, min_jump non-negative")
 
     @classmethod
-    def from_config(cls, config: dict[str, Any] | None) -> "OutlierPolicy":
+    def from_config(cls, config: dict[str, Any] | None) -> OutlierPolicy:
         config = config or {}
         values = {
             "window_rows": _int_setting(config, "outlier_window_rows", cls.window_rows),
             "threshold": _number_setting(config, "outlier_threshold", cls.threshold),
             "min_history": _int_setting(config, "outlier_min_history", cls.min_history),
             "flat_jump": _number_setting(config, "outlier_flat_jump", cls.flat_jump),
+            "min_jump": _number_setting(config, "outlier_min_jump", cls.min_jump),
+            "centered": bool(config.get("outlier_centered", cls.centered)),
         }
         return cls(**values)
 
@@ -64,20 +76,22 @@ class OutlierPolicy:
             "threshold": self.threshold,
             "min_history": self.min_history,
             "flat_jump": self.flat_jump,
+            "min_jump": self.min_jump,
+            "centered": self.centered,
         }
 
 
 def _int_setting(config: dict[str, Any], key: str, default: int) -> int:
     value = config.get(key, default)
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"configuration {key} must be an integer")
+        raise ValueError(f"configuration {key} must be an integer")  # noqa: TRY004 - a bad config value
     return value
 
 
 def _number_setting(config: dict[str, Any], key: str, default: float) -> float:
     value = config.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"configuration {key} must be a number")
+        raise ValueError(f"configuration {key} must be a number")  # noqa: TRY004 - a bad config value
     return float(value)
 
 
@@ -103,11 +117,15 @@ def flag_price_outliers(silver: DataFrame, policy: OutlierPolicy | None = None) 
     """
     policy = policy or OutlierPolicy()
     is_quote = F.col("event_type") == "market_quote"
-    previous = (
-        Window.partitionBy("asset_symbol")
-        .orderBy("event_time", "event_id")
-        .rowsBetween(-policy.window_rows, -1)
-    )
+    series = Window.partitionBy("asset_symbol").orderBy("event_time", "event_id")
+    if policy.centered:
+        half = max(policy.window_rows // 2, 1)
+        neighbours = F.concat(
+            F.collect_list("close_price").over(series.rowsBetween(-half, -1)),
+            F.collect_list("close_price").over(series.rowsBetween(1, half)),
+        )
+    else:
+        neighbours = F.collect_list("close_price").over(series.rowsBetween(-policy.window_rows, -1))
     history = F.col("_history")
     reference = F.col("price_reference")
     scale = F.lit(MAD_TO_SIGMA) * F.col("_mad")
@@ -116,7 +134,7 @@ def flag_price_outliers(silver: DataFrame, policy: OutlierPolicy | None = None) 
 
     quotes = (
         silver.filter(is_quote)
-        .withColumn("_history", F.array_sort(F.collect_list("close_price").over(previous)))
+        .withColumn("_history", F.array_sort(neighbours))
         .withColumn("price_reference", _median(history))
         .withColumn("_deviations", F.array_sort(F.transform(history, lambda x: F.abs(x - reference))))
         .withColumn("_mad", _median(F.col("_deviations")))
@@ -125,7 +143,11 @@ def flag_price_outliers(silver: DataFrame, policy: OutlierPolicy | None = None) 
             "is_price_outlier",
             F.coalesce(
                 F.when(~enough_history, F.lit(False))
-                .when(scale > 0, F.col("price_outlier_score") > F.lit(policy.threshold))
+                .when(
+                    scale > 0,
+                    (F.col("price_outlier_score") > F.lit(policy.threshold))
+                    & (F.try_divide(distance, reference) > F.lit(policy.min_jump)),
+                )
                 .otherwise(F.try_divide(distance, reference) > F.lit(policy.flat_jump)),
                 F.lit(False),
             ),

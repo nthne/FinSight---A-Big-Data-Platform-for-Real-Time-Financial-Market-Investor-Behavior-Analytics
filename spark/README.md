@@ -90,7 +90,10 @@ symbol rejection. The session time zone is pinned to UTC by the batch runner.
 
 - **Price outliers (Hampel filter).** Each quote is compared with the median
   of the previous `outlier_window_rows` quotes of its asset, in units of
-  1.4826 × MAD. A score above `outlier_threshold` flags it; with a flat
+  1.4826 × MAD. A score above `outlier_threshold` flags it when the quote is
+  also more than `outlier_min_jump` (10 %) away from the median
+  (`outlier_centered: true` uses half the window before and half after the
+  quote, the classic centred filter, so a steady trend is not flagged); with a flat
   history (MAD = 0) a relative jump above `outlier_flat_jump` flags it; fewer
   than `outlier_min_history` previous quotes are never flagged. Flagged
   quotes stay in Silver (`price_reference`, `price_outlier_score`,
@@ -107,6 +110,15 @@ symbol rejection. The session time zone is pinned to UTC by the batch runner.
 
 The run metadata records `price_outlier_rows` and the preprocessing settings.
 Tests: `spark/tests/test_preprocessing.py`.
+
+## Data-quality lab
+
+`spark/jobs/quality_lab/` corrupts the real Supabase price history on purpose
+(51 error types, with ground-truth labels), cleans it with Spark (structural
+screen, 21 repairs, Person B's validation plus extra rules, flags, gap
+filling) and scores every decision. How to run it and the results:
+[`docs/evidence/data-quality-lab.md`](../docs/evidence/data-quality-lab.md).
+Tests: `spark/tests/test_quality_lab.py`.
 
 ## Advanced analytics and plan evidence
 
