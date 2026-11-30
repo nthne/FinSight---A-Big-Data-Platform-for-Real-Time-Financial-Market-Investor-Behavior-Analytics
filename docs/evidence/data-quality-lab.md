@@ -1,7 +1,7 @@
 # Data-Quality Lab: Corrupt Real Market Data, Clean It, Score It
 
-**Owner:** Person C · **Status:** implemented, run on 2026-11-23 against the
-full Supabase price history; numbers below are from that run.
+**Owner:** Person C · **Status:** implemented; re-run on 2026-11-30 against the
+full Supabase price history exported that day; numbers below are from that run.
 
 The market prices in Supabase are already fairly clean, so a cleaning
 pipeline run on them alone shows little. The lab therefore:
@@ -39,11 +39,11 @@ untouched line is touched; it also checks the Spark UUIDv5 against Python's.
 | | |
 |---|---|
 | Source | Supabase `market_prices` (CoinGecko, Yahoo Finance, Alpha Vantage) |
-| Events exported | 492,509 contract-1.0.0 `market_quote` events, 0 skipped |
-| Size | 195 MB JSON lines |
-| Assets | 22 (BTC 241,183, ETH 241,484, GOLD 2,697, 10 VN stocks and 9 US stocks/ETFs ≈ 370–380 each) |
-| Period | 2025-06-06 → 2026-11-22, prices in VND |
-| Dirty feed | 493,300 lines; 9,922 corrupted lines + 9 deleted lines; 483,378 lines left untouched |
+| Events exported | 513,034 contract-1.0.0 `market_quote` events, 0 skipped (exported 2026-11-30) |
+| Size | 203 MB JSON lines |
+| Assets | 22 (BTC 250,989, ETH 251,368, GOLD 3,034, 10 VN stocks and 9 US stocks/ETFs 391–408 each) |
+| Period | 2025-06-06 → 2026-11-30 02:28 UTC, prices in VND |
+| Dirty feed | 513,825 lines; 9,927 corrupted lines + 9 deleted lines; 503,898 lines left untouched |
 
 ## The 51 corruption types
 
@@ -79,42 +79,49 @@ the rejection code, so nothing disappears silently.
 Stages are separated by `localCheckpoint()`; without it the optimiser works on
 a single huge plan and the driver ran out of a 1 GB heap.
 
-## Results (full run, 493,300 lines, 79 s on `local[4]`, 2 GB driver)
+## Results (full run, 513,825 lines, 127 s on `local[4]`, 2 GB driver)
 
 | Outcome | Lines |
 |---|---:|
-| CLEAN | 483,863 |
-| REPAIRED | 4,365 |
-| FLAGGED | 1,259 |
-| REJECTED | 3,016 |
+| CLEAN | 504,361 |
+| REPAIRED | 4,359 |
+| FLAGGED | 1,287 |
+| REJECTED | 3,021 |
 | DEDUPLICATED | 797 |
 
-**Per corruption type:** 48 of the 49 detectable types were handled correctly
+**Per corruption type:** 46 of the 49 detectable types were handled correctly
 on **all** of their lines (rejected, repaired to exactly the original values,
 de-duplicated or flagged as expected). The exceptions:
 
 | Corruption | Injected | Correct | Note |
 |---|---:|---:|---|
-| `DMY_TIME` | 200 | 196 | The 4 others had milliseconds in the source (`17:37:00.823`); `dd/MM/yyyy HH:mm:ss` cannot carry them, so they are lost. Unrecoverable by design of the corruption. |
-| `SMALL_PRICE_ERROR` (+3 %) | 200 | — | Undetectable by design: 198 pass unnoticed, 2 happened to be flagged. |
+| `DMY_TIME` | 200 | 195 | The 5 others had milliseconds in the source (`17:37:00.823`); `dd/MM/yyyy HH:mm:ss` cannot carry them, so they are lost. Unrecoverable by design of the corruption. |
+| `HIGH_LOW_SWAPPED` | 200 | 199 | The other line was already invalid in the source (GOLD 2026-07-26 22:05, close 105,840,801 below low 106,350,397); after swapping high and low back it is correctly rejected. |
+| `CONFLICTING_DUPLICATE` | 200 | 197 | The other 3 copies (+1 % price) also broke close ≤ high and were rejected instead of de-duplicated; they still never reach Silver. |
+| `SMALL_PRICE_ERROR` (+3 %) | 200 | — | Undetectable by design: 197 pass unnoticed, 3 happened to be flagged. |
 | `PRECISION_LOSS` (rounding) | 200 | — | Undetectable by design: 200 pass unnoticed. |
 
 A repair counts as correct only if `event_id`, `asset_symbol`, `event_time`,
 `close_price` and `currency` all equal the original clean event.
 
-**Deleted days:** all 9 deleted asset-days appear in the daily series as
-`forward_filled`, none as `observed`.
+**Deleted days:** none of the 9 deleted asset-days (AMZN 18–20 May 2026,
+GOOGL 12/15/16 Dec 2025, HPG 18–20 Feb 2026) appears as `observed` in the daily
+series: 5 are `forward_filled`, 4 are `missing` because, together with the
+weekend or holiday next to them, the gap is longer than `max_fill_days = 3`.
 
-**Untouched lines:** of 483,378 lines the lab did not touch, 141 (0.03 %)
+**Untouched lines:** of 503,898 lines the lab did not touch, 173 (0.03 %)
 were rejected or flagged. Inspection shows these are **real errors in the
 provider data**, not false alarms:
 
 | Finding in the real data | Lines | Pipeline outcome |
 |---|---:|---|
-| BTC and ETH prices stored in **USD instead of VND** (e.g. BTC 82,409 and ETH 2,425 on 2026-10-19, BTC 63,731 on 2026-06-08), 26,000× too low | 42 | `PRICE_SCALE_ERROR` |
-| GOLD quotes with **close above high** (e.g. 2026-09-06 22:04, close 116,391,602 > high 116,344,794) | 9 | rejected `INVALID_PAYLOAD` |
-| GOLD price **frozen** at 116,391,602 from Sunday 2026-09-06 22:34 to Monday 2026-09-07 22:04 (US Labor Day, market closed) | 81 | `STALE_PRICE` |
-| Large real moves (start of the ACB series, VHM, VIC, MSFT, NVDA, ETH) | 9 | `PRICE_OUTLIER` (genuine moves; review) |
+| BTC and ETH prices stored in **USD instead of VND**, about 26,000× too low (28 on 2026-11-24, 18 on 2026-10-19, 14 on 2026-11-09, 8 on 2026-10-20, 2 on 2026-06-08; e.g. BTC 82,409 and ETH 2,425 on 2026-10-19) | 70 | `PRICE_SCALE_ERROR` |
+| GOLD quotes with **close outside high/low** (e.g. 2026-09-06 22:04, close 116,391,602 > high 116,344,794) | 10 | rejected `INVALID_PAYLOAD` |
+| GOLD price **frozen** at 116,391,602 from Sunday 2026-09-06 22:34 to Monday 2026-09-07 22:04 (US Labor Day, market closed), plus 4 identical ACB quotes on 2026-11-25 | 86 | `STALE_PRICE` |
+| Large real moves (start of the ACB series, VHM, ETH, TSLA) | 7 | `PRICE_OUTLIER` (genuine moves; review) |
+
+The USD rows are growing: 28 of the 70 come from the week added since the first export
+(2026-11-23), so the provider's currency conversion should be fixed at the source.
 
 ## Tuning that came out of the lab
 
@@ -122,7 +129,7 @@ provider data**, not false alarms:
   z-score alone. On minute-level crypto the MAD is tiny, so 1,862 of 38,795
   genuine quotes in a 40k-line sample (4.8 %) were flagged. Adding the 10 %
   floor (`outlier_min_jump`) and the centred window (`outlier_centered`)
-  brought that down to the 9 real large moves above. Both options are now in
+  brought that down to a handful of real large moves (7 in the latest run). Both options are now in
   `spark/lib/preprocessing.py`; the batch default stays trailing
   (`outlier_centered: false`) until Person B decides.
 - A trailing Hampel window cannot see a *run* of ×1000 prices (after 10 such

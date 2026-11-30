@@ -21,7 +21,7 @@
 | Ingestion and Bronze storage | Implemented with deterministic local Kafka-to-MinIO evidence and a one-million-event generation baseline | `docs/evidence/member-a-ingestion-storage.md` |
 | Structured Streaming and serving | Implemented with local integration/restart evidence, deterministic keys and authenticated API boundaries | `docs/evidence/streaming-integration.md`, `docs/evidence/recovery-test.md`, `docs/evidence/analytics-api.md` |
 | Platform and visualization | Version/image definitions, Kubernetes manifests, monitoring, React/Recharts analytics view, platform tests and runbooks are implemented | `docs/evidence/person-d-platform-visualization.md`; Kubernetes runtime is pending because this machine has no Docker daemon or cluster context |
-| Batch, optimization, MLlib and GraphFrames analytics | Implemented and run once in local mode on 1,061,388 events (Bronze → Silver/Gold, join/AQE/cache/bucketing experiments, KMeans, GraphFrames, publication to MongoDB) | `docs/evidence/spark-optimization.md`, `docs/evidence/advanced-analytics.md`, `docs/evidence/lambda-batch-and-spark-on-k8s.md`; the run on Kubernetes executors is pending |
+| Batch, optimization, MLlib and GraphFrames analytics | Implemented and run once in local mode on 1,115,630 events (Bronze → Silver/Gold, join/AQE/cache/bucketing experiments, KMeans, GraphFrames, publication to MongoDB) | `docs/evidence/spark-optimization.md`, `docs/evidence/advanced-analytics.md`, `docs/evidence/lambda-batch-and-spark-on-k8s.md`; the run on Kubernetes executors is pending |
 
 ---
 
@@ -607,12 +607,12 @@ Member A implements typed producers, deterministic event IDs, schema validation,
 
 ### Final Solution
 
-Person B implements deterministic Bronze validation/deduplication, partition-date filtering, Silver/Gold Parquet outputs, broadcast and sort-merge join helpers and plan/runtime recording in `spark/jobs/batch` and `spark/jobs/analytics`. Unit tests assert the physical join operators and compare market statistics with deterministic reference calculations. `spark/jobs/batch/experiments.py` then measured every variant on 1,061,388 events (492,509 real quotes plus 400 simulated investors), Spark 4.0.4 `local[4]`, 3 GB driver, with metrics read from the Spark UI REST API:
+Person B implements deterministic Bronze validation/deduplication, partition-date filtering, Silver/Gold Parquet outputs, broadcast and sort-merge join helpers and plan/runtime recording in `spark/jobs/batch` and `spark/jobs/analytics`. Unit tests assert the physical join operators and compare market statistics with deterministic reference calculations. `spark/jobs/batch/experiments.py` then measured every variant on 1,115,630 events (513,034 real quotes up to 2026-11-30 plus 400 simulated investors), Spark 4.0.4 `local[4]`, 3 GB driver, with metrics read from the Spark UI REST API:
 
-- **Full batch run:** 431.5 s, 2.10 GB shuffle written, peak execution memory 1.86 GB, 1,061,378 Silver rows and 10 rejected.
-- **Multi-join (23.3 million output rows in every variant):** the baseline without AQE took 30.5 s and spilled 904 MB to disk with 2.22 GB peak memory. Projecting early (optimized, AQE off) took 2.2 s with 1.2 MB shuffle read and no spill. AQE alone fixed the baseline too (4.4 s, 51 MB peak memory), but made the already-small optimized query slower (4.6 s vs 2.2 s) because it adds planning jobs.
-- **Cache:** a daily trade aggregate used by two actions dropped from 7.0 s to 3.2 s with `persist()`; the cache is released in `finally`.
-- **Bucketing** (Hive catalog from `spark/conf/catalog.conf`, 8 buckets on `asset_symbol`): the plan went from 2 `Exchange` operators to 0, and shuffle written dropped from 61,834 B to 472 B. With only 22 symbols the buckets are uneven, so the gain is the removed shuffle, not balanced work.
+- **Full batch run:** 442.0 s, 2.21 GB shuffle written, peak execution memory 1.90 GB, 1,115,619 Silver rows and 11 rejected.
+- **Multi-join (22.6 million output rows in every variant):** the baseline without AQE took 34.9 s and spilled 451 MB to disk with 2.29 GB peak memory. Projecting early (optimized, AQE off) took 2.5 s with 1.6 MB shuffle read and no spill. AQE alone fixed the baseline too (4.6 s, 51 MB peak memory), but made the already-small optimized query slower (4.2 s vs 2.5 s) because it adds planning jobs.
+- **Cache:** a daily trade aggregate used by two actions dropped from 9.0 s to 3.7 s with `persist()`; the cache is released in `finally`.
+- **Bucketing** (Hive catalog from `spark/conf/catalog.conf`, 8 buckets on `asset_symbol`): the plan went from 2 `Exchange` operators to 0, and shuffle written dropped from 74,773 B to 472 B. With only 22 symbols the buckets are uneven, so the gain is the removed shuffle, not balanced work.
 
 These are single local-mode runs; the first variant also paid JIT warm-up. They are not distributed performance evidence. See `docs/evidence/spark-optimization.md` and `docs/evidence/advanced-analytics.md`.
 
@@ -690,7 +690,7 @@ Member A creates `bronze`, `silver` and `gold` object-store prefixes, writes imm
 ### Final Solution
 
 - **Discovery:** every component reaches the others by Service name (`kafka:9092`, `minio:9000`, `mongodb:27017`, `finsight-ingestion:8080`) from `finsight-platform-config`; credentials come from `finsight-platform-secrets`. Spark executors find their driver by pod IP and get MinIO credentials through `spark.kubernetes.executor.secretKeyRef`.
-- **Bad data is routed, not dropped:** the speed layer's event gate writes invalid events to `dead_letter/` with one of 21 error codes and too-late events to `too_late/`; the batch layer rejects with `INVALID_ENVELOPE`, `INVALID_PAYLOAD`, `UNKNOWN_SYMBOL` or `DUPLICATE_EVENT_ID`. The data-quality lab corrupted 9,922 of 493,300 real lines with 51 kinds of error; 48 of the 49 detectable kinds were handled correctly on every line (`docs/evidence/data-quality-lab.md`).
+- **Bad data is routed, not dropped:** the speed layer's event gate writes invalid events to `dead_letter/` with one of 21 error codes and too-late events to `too_late/`; the batch layer rejects with `INVALID_ENVELOPE`, `INVALID_PAYLOAD`, `UNKNOWN_SYMBOL` or `DUPLICATE_EVENT_ID`. The data-quality lab corrupted 9,927 of 513,825 real lines with 51 kinds of error; 46 of the 49 detectable kinds were handled correctly on every line and the remaining three on 195–199 of 200 lines (lost milliseconds, or lines already invalid in the source) (`docs/evidence/data-quality-lab.md`).
 - **Dependencies:** the API answers 503 `SERVING_UNAVAILABLE` instead of empty data when MongoDB is down, and marks data `stale` when it is older than its freshness limit (120 s latest quotes, 300 s speed windows, 26 h batch views). The Supabase replay retries only 408/429/5xx, at most three times. MongoDB writes use `retryWrites`.
 - **Integration bugs found by running real data:** `F.corr` raised DIVIDE_BY_ZERO on flat price windows under Spark 4 ANSI mode; Bronze partitioned by `event_date` came back as a DATE and broke the run metadata; the ConfigMaps knew only 5 of the 22 real symbols (fixed for the speed and batch layers; the gateway list in `deploy/k8s/ingestion-config.yaml` is Person A's to update). All three would have failed the first Kubernetes run with real data.
 
@@ -715,15 +715,15 @@ Member A creates `bronze`, `silver` and `gold` object-store prefixes, writes imm
 
 ### Final Solution
 
-Person B measured the whole batch layer on 1,061,388 events with `python -m spark.jobs.batch.experiments lambda` (local mode, WSL2, one run each), reading shuffle, spill and peak memory per job group from the Spark UI REST API instead of estimating them:
+Person B measured the whole batch layer on 1,115,630 events with `python -m spark.jobs.batch.experiments lambda` (local mode, WSL2, one run each), reading shuffle, spill and peak memory per job group from the Spark UI REST API instead of estimating them:
 
 | Stage | Runtime | Observation |
 | --- | ---: | --- |
-| `market_batch.run_batch` | 392.8 s | Dominant cost; 75 jobs, 273 stages, 2.10 GB shuffle written |
-| `advanced_batch` (KMeans + GraphFrames) | 174.1 s | 961 stages; KMeans silhouette 0.376, GraphFrames graph of 422 vertices and 8,489 edges |
-| `batch_views.publish_run` to MongoDB | 100.9 s | 443,145 market and 535,819 activity windows upserted |
+| `market_batch.run_batch` | 464.2 s | Dominant cost; 73 jobs, 260 stages, 2.21 GB shuffle written (measured in the experiments run) |
+| `advanced_batch` (KMeans + GraphFrames) | 174.6 s | 969 stages; KMeans silhouette 0.353, GraphFrames graph of 422 vertices and 8,539 edges |
+| `batch_views.publish_run` to MongoDB | 85.9 s | 461,881 market and 562,894 activity windows upserted |
 
-The bottleneck analysis found two things. The wide quote/trade join was shuffling whole rows before the join: projecting early removed 904 MB of disk spill and cut the join from 30.5 s to 2.2 s. After that fix, AQE no longer paid off for this query. Running on real data also found three correctness bottlenecks that the fixtures never triggered: ANSI-mode `DIVIDE_BY_ZERO` in rolling correlation on flat price windows, `event_date` read back as DATE from partitioned Bronze, and missing connector packages. End-to-end p50/p95 latency across Kafka → MongoDB and a run on Kubernetes executors remain pending.
+The bottleneck analysis found two things. The wide quote/trade join was shuffling whole rows before the join: projecting early removed 451 MB of disk spill and cut the join from 34.9 s to 2.5 s. After that fix, AQE no longer paid off for this query. Running on real data also found three correctness bottlenecks that the fixtures never triggered: ANSI-mode `DIVIDE_BY_ZERO` in rolling correlation on flat price windows, `event_date` read back as DATE from partitioned Bronze, and missing connector packages. End-to-end p50/p95 latency across Kafka → MongoDB and a run on Kubernetes executors remain pending.
 
 ### Key Takeaways
 
@@ -772,7 +772,7 @@ The local production server check proved that `/api/health` responds and that `/
 
 ### Final Solution
 
-Person B's batch jobs take a date range, run ID and configuration file, so the same workload can be repeated under different resource settings. The vertical baseline is recorded: one `local[4]` driver with 3 GB processes 1,061,388 events (353 MB Snappy Parquet in 1,566 files) in 431.5 s at 16 shuffle partitions, peaking at 1.86 GB execution memory with 285 MB spilled in memory and 0.6 MB to disk. That is close to the memory limit of one laptop JVM, and it is the reason the batch layer also runs as Spark on Kubernetes.
+Person B's batch jobs take a date range, run ID and configuration file, so the same workload can be repeated under different resource settings. The vertical baseline is recorded: one `local[4]` driver with 3 GB processes 1,115,630 events (370 MB Snappy Parquet in 1,591 files) in 442.0 s at 16 shuffle partitions, peaking at 1.90 GB execution memory with 285 MB spilled in memory and 0.7 MB to disk (the 2026-11-23 export, 1,061,388 events, took 431.5 s). That is close to the memory limit of one laptop JVM, and it is the reason the batch layer also runs as Spark on Kubernetes.
 
 For horizontal scaling, `deploy/k8s/batch.yaml` starts the same jobs with `--master k8s://` and dynamic allocation of 1 to 3 executor pods (1 core and 1 GB each, with shuffle tracking), under the RBAC in `deploy/k8s/spark-rbac.yaml`. Partitioning limits the parallelism you can actually use: Bronze is partitioned by `event_type`/`event_date`, and bucketing on `asset_symbol` gives only 22 keys, with BTC and ETH dominating. Adding executors therefore helps the date-parallel stages more than the per-symbol ones. The planned 1 vs 3 executor comparison has not been run because no cluster was available; no horizontal-scaling result is claimed.
 
@@ -880,10 +880,10 @@ Not yet measured: the pod-deletion recovery time on a Kubernetes cluster, a Kafk
 - [x] Lambda architecture and Kappa comparison are documented.
 - [ ] At least three source types publish versioned events to Kafka; their producer boundaries are implemented, but recorded runtime evidence currently proves only the market-quote path.
 - [ ] Raw and curated Parquet data exists in MinIO/S3 or HDFS.
-- [x] Spark batch job runs with required transformations, joins and optimizations (one measured local-mode run on 1,061,388 events; Kubernetes run pending).
+- [x] Spark batch job runs with required transformations, joins and optimizations (one measured local-mode run on 1,115,630 events; Kubernetes run pending).
 - [x] Spark Structured Streaming job runs with windows, watermark, state and checkpoints in the recorded Person C integration profile.
 - [x] Duplicate, late-event and restart behavior is tested in the recorded Person C profile; Kubernetes repetition remains pending.
-- [x] MLlib, GraphFrames and statistical/time-series analytics are demonstrated (KMeans silhouette 0.376 and a 422-vertex GraphFrames graph on simulated investors trading at real prices).
+- [x] MLlib, GraphFrames and statistical/time-series analytics are demonstrated (KMeans silhouette 0.353 and a 422-vertex GraphFrames graph on simulated investors trading at real prices).
 - [x] MongoDB serving collections and indexes are documented and queried by the API in the serving test/evidence profile.
 - [ ] Existing React dashboard displays processed results and data freshness.
 - [ ] Kubernetes deployment is reproducible and monitored.

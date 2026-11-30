@@ -1,7 +1,7 @@
 # Person B: Batch and Advanced Analytics Evidence
 
 **Owner:** Person B · **Status:** implemented, unit-tested and run once on
-~1 million events in local mode (2026-11-23, below). The run on Kubernetes
+~1.1 million events in local mode (2026-11-30, below). The run on Kubernetes
 executors remains pending.
 
 ## Implemented
@@ -52,25 +52,25 @@ Linux/container before treating it as integration-tested. The GraphFrames
 test validates the missing optional dependency diagnostic in this environment;
 GraphFrames algorithms themselves remain unverified here.
 
-## Measured run on ~1 million events (2026-11-23)
+## Measured run on ~1.1 million events (2026-11-30)
 
 `python -m spark.jobs.batch.experiments lambda` ran the whole batch layer once on the dataset
-described in `spark-optimization.md` (492,509 real quotes plus 400 simulated investors,
-1,061,388 events), Spark 4.0.4 `local[4]`, 3 GB driver, WSL2:
+described in `spark-optimization.md` (513,034 real quotes plus 400 simulated investors,
+1,115,630 events), Spark 4.0.4 `local[4]`, 3 GB driver, WSL2:
 
 | Step | Runtime | Result |
 |---|---:|---|
-| `market_batch.run_batch` | 392.8 s | 1,061,378 Silver rows, 10 rejected, 11 Gold datasets |
-| `advanced_batch` (KMeans + GraphFrames 0.12.3) | 174.1 s, 961 stages | see below |
-| `batch_views.publish_run` to MongoDB 8.0 | 100.9 s | 443,145 market windows, 535,819 activity windows, 400 risk and 400 segment documents, 4 cutoffs |
+| `market_batch.run_batch` | 464.2 s | 1,115,619 Silver rows, 11 rejected, 11 Gold datasets |
+| `advanced_batch` (KMeans + GraphFrames 0.12.3) | 174.6 s, 969 stages | see below |
+| `batch_views.publish_run` to MongoDB 8.0 | 85.9 s | 461,881 market windows, 562,894 activity windows, 400 risk and 400 segment documents, 4 cutoffs |
 
 **KMeans** on the 13 user features (StandardScaler, seed 42, `max_clusters = 4`): 400 training
-rows, 400 distinct vectors, 4 clusters of 76 / 92 / 140 / 92 users, **silhouette 0.376**. The
+rows, 400 distinct vectors, 4 clusters of 89 / 72 / 99 / 140 users, **silhouette 0.353** (0.376 on the 2026-11-23 export). The
 simulator gives users one of three trading intensities, so the clusters mostly separate those
 groups; with simulated users this shows that the pipeline works, not anything about real
 investors. Cluster numbers are arbitrary and labelled `educational_segment`.
 
-**GraphFrames**: 422 vertices (400 investors, 22 assets), 8,489 investor-asset edges, degree,
+**GraphFrames**: 422 vertices (400 investors, 22 assets), 8,539 investor-asset edges, degree,
 PageRank (10 iterations) and label propagation. This is the first execution of the GraphFrames
 algorithms in the project; the unit test still skips them without `FINSIGHT_TEST_GRAPHFRAMES=1`.
 

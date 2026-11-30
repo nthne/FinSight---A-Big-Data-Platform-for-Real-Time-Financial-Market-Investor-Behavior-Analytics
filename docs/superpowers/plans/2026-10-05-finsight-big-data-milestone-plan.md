@@ -227,7 +227,7 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Bronze Parquet paths from Task 3 and reference asset data.
 - Produces: Silver normalized datasets and gold market/portfolio/behavior metrics in Parquet with run metadata.
 
-  Implemented by Person B (`spark/jobs/batch/market_batch.py`, `portfolio_batch.py`); run on 1,061,388 events after three fixes (ANSI-safe rolling correlation, string `event_date` from partitioned Bronze, connector packages). Evidence: `docs/evidence/spark-optimization.md`.
+  Implemented by Person B (`spark/jobs/batch/market_batch.py`, `portfolio_batch.py`); run on 1,115,630 events after three fixes (ANSI-safe rolling correlation, string `event_date` from partitioned Bronze, connector packages). Evidence: `docs/evidence/spark-optimization.md`.
 
 - [x] **Step 1: Implement schema and quality transformations**
 
@@ -274,7 +274,7 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Silver datasets and the small asset dimension from Task 4.
 - Produces: Optimized gold outputs and reproducible benchmark records containing physical plans, runtime, shuffle, input files and memory observations.
 
-  Broadcast, sort-merge and multi-join variants with and without AQE, cache and catalog-backed bucketing measured on the ~1 million event dataset (`docs/evidence/spark-optimization.md`).
+  Broadcast, sort-merge and multi-join variants with and without AQE, cache and catalog-backed bucketing measured on the ~1.1 million event dataset (`docs/evidence/spark-optimization.md`).
 
 - [x] **Step 1: Add the broadcast join**
 
@@ -414,7 +414,7 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Gold feature datasets from Task 4 and interaction events from Task 6.
 - Produces: Investor segments, graph metrics, statistical outputs and model metadata in the gold layer and MongoDB serving collections.
 
-  KMeans (silhouette 0.376, 4 clusters) and GraphFrames (422 vertices, 8,489 edges) executed on the ~1 million event dataset (`docs/evidence/advanced-analytics.md`).
+  KMeans (silhouette 0.353, 4 clusters) and GraphFrames (422 vertices, 8,539 edges) executed on the ~1.1 million event dataset (`docs/evidence/advanced-analytics.md`).
 
 - [x] **Step 1: Build MLlib features**
 

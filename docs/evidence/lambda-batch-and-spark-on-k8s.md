@@ -34,10 +34,10 @@ Tests (`spark/tests/test_batch_views.py`, MongoDB 8.0, Bronze partitioned like
 | Publish the same run twice | second run `upserted = 0`, `modified = 0`; same document count |
 | Served series with a stale speed window | `[batch 99.0, batch 101.0, speed 110.0]`: batch replaces the speed close 102.0 before the cutoff, speed serves after it |
 
-On the ~1 million event dataset (`advanced-analytics.md`) one publish took 100.9 s and wrote
-434,723 `market:1m`, 8,422 `market:1d`, 433,443 `user_activity:5m` and 102,376
-`user_activity:1d` windows, 400 risk and 400 segment documents; cutoffs `market:1m` =
-2026-11-22T23:36Z, `user_activity:5m` = 23:35Z, both daily datasets = 2026-11-22T00:00Z.
+On the ~1.1 million event dataset (`advanced-analytics.md`, export of 2026-11-30) one publish
+took 85.9 s and wrote 453,350 `market:1m`, 8,531 `market:1d`, 457,933 `user_activity:5m` and
+104,961 `user_activity:1d` windows, 400 risk and 400 segment documents; cutoffs `market:1m` =
+2026-11-30T02:18Z, `user_activity:5m` = 02:15Z, both daily datasets = 2026-11-30T00:00Z.
 The run counters are stored as `kind = batch_run` and exported by `/api/metrics` as
 `finsight_batch_last_success_timestamp_seconds`, `finsight_batch_duration_seconds`,
 `finsight_batch_rows{stage}` and `finsight_lambda_batch_cutoff_timestamp_seconds{dataset}`
@@ -66,7 +66,7 @@ in the example Secret, Role cannot read secrets, the batch script's modules exis
 speed layer know the same 22 symbols, entrypoint has LF endings and valid bash syntax. With
 Person D's 10 manifest tests: 20 passed.
 
-## 3. Defects in the batch layer found with ~1 million events
+## 3. Defects in the batch layer found with ~1.1 million events
 
 Running `market_batch` on real prices plus simulated investors (`spark-optimization.md`):
 
