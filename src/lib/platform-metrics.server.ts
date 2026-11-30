@@ -22,7 +22,7 @@ export async function renderPlatformMetrics(db: Db) {
   const pingSeconds = (performance.now() - pingStarted) / 1_000;
   const metrics = db.collection<Document>("pipeline_quality_metrics");
   const since = new Date(Date.now() - 24 * 60 * 60 * 1_000);
-  const [progress, gates, latestMarket] = await Promise.all([
+  const [progress, gates, latestMarket, batchRun, cutoffs] = await Promise.all([
     metrics
       .aggregate([
         { $match: { kind: "progress" } },
@@ -38,6 +38,8 @@ export async function renderPlatformMetrics(db: Db) {
       .sort({ last_event_time: -1 })
       .limit(1)
       .next(),
+    metrics.find({ kind: "batch_run" }).sort({ completed_at: -1 }).limit(1).next(),
+    db.collection<Document>("lambda_state").find({}).toArray(),
   ]);
 
   const lines = [
@@ -106,6 +108,31 @@ export async function renderPlatformMetrics(db: Db) {
   );
   lines.push("# TYPE finsight_gate_too_late_events_24h gauge");
   lines.push(`finsight_gate_too_late_events_24h ${tooLate}`);
+
+  lines.push(
+    "# HELP finsight_batch_last_success_timestamp_seconds Completion time of the latest published batch run.",
+    "# TYPE finsight_batch_last_success_timestamp_seconds gauge",
+    "# HELP finsight_batch_duration_seconds Runtime of the latest published batch run.",
+    "# TYPE finsight_batch_duration_seconds gauge",
+    "# HELP finsight_batch_rows Rows of the latest published batch run by stage.",
+    "# TYPE finsight_batch_rows gauge",
+    "# HELP finsight_lambda_batch_cutoff_timestamp_seconds Published Lambda batch cutoff per dataset.",
+    "# TYPE finsight_lambda_batch_cutoff_timestamp_seconds gauge",
+  );
+  if (batchRun) {
+    lines.push(
+      `finsight_batch_last_success_timestamp_seconds ${dateSeconds(batchRun.completed_at)}`,
+      `finsight_batch_duration_seconds ${numeric(batchRun.duration_seconds)}`,
+    );
+    for (const stage of ["input", "silver", "rejected", "price_outlier"]) {
+      lines.push(`finsight_batch_rows{stage="${stage}"} ${numeric(batchRun[`${stage}_rows`])}`);
+    }
+  }
+  for (const state of cutoffs) {
+    lines.push(
+      `finsight_lambda_batch_cutoff_timestamp_seconds{dataset="${label(state._id)}"} ${dateSeconds(state.batch_cutoff)}`,
+    );
+  }
   return `${lines.join("\n")}\n`;
 }
 

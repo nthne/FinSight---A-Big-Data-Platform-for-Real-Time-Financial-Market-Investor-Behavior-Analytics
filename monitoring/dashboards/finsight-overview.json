@@ -143,6 +143,41 @@
       "fieldConfig": {"defaults": {"unit": "cores"}},
       "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"finsight\",container!=\"\"}[5m]))", "legendFormat": "{{pod}}"}],
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 29}
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Batch layer age",
+      "datasource": {"type": "prometheus", "uid": "PROMETHEUS"},
+      "fieldConfig": {"defaults": {"unit": "s"}},
+      "targets": [{"expr": "time() - finsight_batch_last_success_timestamp_seconds"}],
+      "gridPos": {"h": 5, "w": 6, "x": 0, "y": 37}
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Batch run duration",
+      "datasource": {"type": "prometheus", "uid": "PROMETHEUS"},
+      "fieldConfig": {"defaults": {"unit": "s"}},
+      "targets": [{"expr": "finsight_batch_duration_seconds"}],
+      "gridPos": {"h": 5, "w": 6, "x": 6, "y": 37}
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Batch rows by stage",
+      "datasource": {"type": "prometheus", "uid": "PROMETHEUS"},
+      "targets": [{"expr": "finsight_batch_rows", "legendFormat": "{{stage}}"}],
+      "gridPos": {"h": 5, "w": 6, "x": 12, "y": 37}
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Lambda cutoff lag (speed-only window)",
+      "datasource": {"type": "prometheus", "uid": "PROMETHEUS"},
+      "fieldConfig": {"defaults": {"unit": "s"}},
+      "targets": [{"expr": "time() - finsight_lambda_batch_cutoff_timestamp_seconds", "legendFormat": "{{dataset}}"}],
+      "gridPos": {"h": 5, "w": 6, "x": 18, "y": 37}
     }
   ]
 }
