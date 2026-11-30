@@ -103,3 +103,11 @@ groups:
         annotations:
           summary: FinSight persistent volume exceeds 85 percent
           description: Apply the documented retention/compaction policy before storage is exhausted.
+      - alert: FinSightBatchLayerStale
+        expr: time() - finsight_batch_last_success_timestamp_seconds > 93600
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: No batch run was published in the last 26 hours
+          description: Check the finsight-batch CronJob; until it runs, the API serves provisional speed-layer windows only.

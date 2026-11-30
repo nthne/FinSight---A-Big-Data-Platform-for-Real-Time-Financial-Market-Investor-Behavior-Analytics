@@ -13,6 +13,7 @@
 | Hadoop S3A | `org.apache.hadoop:hadoop-aws:3.4.1` | Hadoop 3.4.1 uses AWS SDK v2 and supports third-party S3 endpoints; path-style access is enabled for MinIO. | Read/write/checkpoint paths previously exercised. |
 | MongoDB | `mongo:8.0.34` | Serves deterministic upserts and analytics reads. | Local restart/replay evidence passes. |
 | MongoDB Spark Connector | `org.mongodb.spark:mongo-spark-connector_2.13:11.1.0` | Connector 11.1 supports Spark 4.0+ and MongoDB 4.2+. | Coordinate frozen in shared image; batch connector smoke pending Person B workload. |
+| NumPy | 2.5.4 | Required at import time by `pyspark.ml`, which the batch jobs (`spark/jobs/batch`, `spark/jobs/analytics`) import. | Added 2026-10-26 after `spark.jobs.batch.market_batch` failed to import in an environment built from `requirements.lock`; Person B's Spark suite passes with it. |
 | PyMongo | 4.15.3 | Used by `foreachBatch`, setup and smoke tools. | Unit and local integration evidence passes on the 4.x line; exact shared-image import pending. |
 | GraphFrames | Python `graphframes-py==0.12.3`; JVM `io.graphframes:graphframes-spark4_2.13:0.12.3` | Spark-4/Scala-2.13 artifact selected explicitly. | Coordinate frozen; graph algorithm smoke remains Person B's gate. |
 | MinIO | source release `RELEASE.2025-10-15T17-29-55Z` via `finsight-minio:course` | Coursework-only S3-compatible target; licensing/provider approval remains a production gate. | Object-store and Bronze evidence passes. |

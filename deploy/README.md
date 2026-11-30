@@ -1,6 +1,8 @@
 # FinSight deployment
 
-Kubernetes is the assessed deployment target. Docker Compose remains the fast local integration profile for the ingestion/storage and streaming/serving slices. The Kubernetes manifests use a single broker, single MongoDB replica and Spark local mode inside one bounded pod; they prove orchestration, persistent state, service discovery and restart behavior, not production high availability.
+Kubernetes is the assessed deployment target. Docker Compose remains the fast local integration profile for the ingestion/storage and streaming/serving slices. The Kubernetes manifests use a single broker and a single MongoDB replica; they prove orchestration, persistent state, service discovery and restart behavior, not production high availability.
+
+Spark runs **on Kubernetes**, not in local mode: the speed-layer Deployment and the nightly batch CronJob are Spark drivers (client mode) that create executor pods through the `finsight-spark` service account (`spark-rbac.yaml`). The speed layer keeps 2 executors; the batch job uses dynamic allocation (1–3 executors, shuffle tracking).
 
 ## Prerequisites
 
@@ -82,14 +84,31 @@ If a completed immutable Job already exists and its image/config changed, delete
 ```bash
 kubectl apply -f deploy/k8s/ingestion.yaml
 kubectl apply -f deploy/k8s/producers.yaml
+kubectl apply -f deploy/k8s/spark-rbac.yaml
 kubectl apply -f deploy/k8s/spark.yaml
+kubectl apply -f deploy/k8s/batch.yaml
 kubectl apply -f deploy/k8s/app.yaml
 kubectl -n finsight rollout status deployment/finsight-ingestion --timeout=240s
 kubectl -n finsight rollout status deployment/finsight-speed-layer --timeout=300s
 kubectl -n finsight rollout status deployment/finsight-app --timeout=240s
 ```
 
-Person B's batch/ML/GraphFrames jobs are not present on this branch, so there is no manifest pretending to run them. `finsight-runtime-smoke` proves only that the shared image can import the pinned Python libraries; the batch owner must still add and exercise their real job.
+Check that Spark is distributed: the driver pod plus its executor pods, spread over the nodes.
+
+```bash
+kubectl -n finsight get pods -l app.kubernetes.io/component=spark-executor -o wide
+kubectl -n finsight port-forward service/finsight-spark-ui 4040:4040   # Executors tab
+```
+
+Run the batch layer now instead of waiting for 01:30 UTC (Bronze → Silver/Gold → MongoDB batch views → Lambda cutoff):
+
+```bash
+kubectl -n finsight create job --from=cronjob/finsight-batch batch-manual-001
+kubectl -n finsight get pods -w -l spark-role=executor
+kubectl -n finsight logs -f job/batch-manual-001
+```
+
+The executors appear and disappear with the load (dynamic allocation). `finsight-runtime-smoke` still only proves that the shared image can import the pinned Python libraries.
 
 ## 6. Deploy observability
 

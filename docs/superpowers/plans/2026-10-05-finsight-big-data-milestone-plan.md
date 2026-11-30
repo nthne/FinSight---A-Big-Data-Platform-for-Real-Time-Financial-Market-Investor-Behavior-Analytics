@@ -227,29 +227,31 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Bronze Parquet paths from Task 3 and reference asset data.
 - Produces: Silver normalized datasets and gold market/portfolio/behavior metrics in Parquet with run metadata.
 
-- [ ] **Step 1: Implement schema and quality transformations**
+  Implemented by Person B (`spark/jobs/batch/market_batch.py`, `portfolio_batch.py`); run on 1,115,630 events after three fixes (ANSI-safe rolling correlation, string `event_date` from partitioned Bronze, connector packages). Evidence: `docs/evidence/spark-optimization.md`.
+
+- [x] **Step 1: Implement schema and quality transformations**
 
   Parse timestamps, normalize symbols, cast numeric fields, reject invalid values and deduplicate by `event_id`.
 
-- [ ] **Step 2: Implement complex aggregations**
+- [x] **Step 2: Implement complex aggregations**
 
   Add event-time windows, rolling return, volatility, drawdown, volume summaries, `rollup`/`cube`, pivot by asset type/source, and an unpivot step for serving metrics.
 
-- [ ] **Step 3: Implement a custom aggregation/UDF**
+- [x] **Step 3: Implement a custom aggregation/UDF**
 
   Implement a documented weighted-volatility aggregation and a behavior-classification UDF. Cover null, empty and malformed inputs in tests.
 
-- [ ] **Step 4: Implement time-series and portfolio analytics**
+- [x] **Step 4: Implement time-series and portfolio analytics**
 
   Compute returns, variance, z-score, moving averages, rolling correlation, concentration and drawdown from the normalized data.
 
-- [ ] **Step 5: Test against reference calculations**
+- [x] **Step 5: Test against reference calculations**
 
   Run: `pytest spark/tests/test_batch_transformations.py -v`
 
   Expected: Spark outputs match small deterministic fixtures within the documented numeric tolerance.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add spark
@@ -272,29 +274,31 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Silver datasets and the small asset dimension from Task 4.
 - Produces: Optimized gold outputs and reproducible benchmark records containing physical plans, runtime, shuffle, input files and memory observations.
 
-- [ ] **Step 1: Add the broadcast join**
+  Broadcast, sort-merge and multi-join variants with and without AQE, cache and catalog-backed bucketing measured on the ~1.1 million event dataset (`docs/evidence/spark-optimization.md`).
+
+- [x] **Step 1: Add the broadcast join**
 
   Join quotes to the small asset dimension and assert that the physical plan uses a broadcast strategy.
 
-- [ ] **Step 2: Add the large sort-merge join**
+- [x] **Step 2: Add the large sort-merge join**
 
   Join large quotes and trades on normalized symbol/date. Record partition counts and shuffle size.
 
-- [ ] **Step 3: Add the multiple-join pipeline**
+- [x] **Step 3: Add the multiple-join pipeline**
 
   Join orders, quotes, assets and behavior events. Compare an unoptimized plan to a plan with pruning, projection, repartitioning and AQE.
 
-- [ ] **Step 4: Add catalog-backed bucketing and caching experiments**
+- [x] **Step 4: Add catalog-backed bucketing and caching experiments**
 
   Configure a persistent catalog/metastore suitable for Spark bucket metadata. Compare bucketed/non-bucketed and cached/non-cached runs, verify the physical plan actually uses the intended layout, and keep the optimization only if the measured workload benefits.
 
-- [ ] **Step 5: Verify the plans**
+- [x] **Step 5: Verify the plans**
 
   Run: `pytest spark/tests/test_join_strategies.py -v`
 
   Expected: plan assertions identify the intended strategy and benchmark output contains before/after measurements.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add spark docs/evidence/spark-optimization.md
@@ -317,29 +321,31 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Kafka topics from Task 2.
 - Produces: Windowed metrics, late-event outputs and checkpointed state for the idempotent serving path in Task 7.
 
-- [ ] **Step 1: Implement the append-mode event path**
+  Done by Person C: `spark/jobs/streaming/` (event gate, `market_1m`, `market_5m_rolling`, `user_activity_5m`, `user_sessions`, complete-mode demo); evidence in `docs/evidence/streaming-semantics.md` and, against Kafka, `docs/evidence/streaming-integration.md`.
+
+- [x] **Step 1: Implement the append-mode event path**
 
   Validate events, write accepted records to the curated path, and send invalid records to the dead-letter output.
 
-- [ ] **Step 2: Implement event-time windows**
+- [x] **Step 2: Implement event-time windows**
 
   Add one-minute and five-minute market windows, user activity windows and a configurable 10-minute watermark.
 
-- [ ] **Step 3: Demonstrate output modes**
+- [x] **Step 3: Demonstrate output modes**
 
   Run append for immutable records, update for rolling metrics, and a controlled complete-mode query for comparison. Document why complete mode is not used in the high-volume path.
 
-- [ ] **Step 4: Implement late-event policy**
+- [x] **Step 4: Implement late-event policy**
 
   Keep events inside the watermark, count accepted-late events, and route too-late events to a diagnostic output.
 
-- [ ] **Step 5: Test streaming fixtures**
+- [x] **Step 5: Test streaming fixtures**
 
   Run: `pytest spark/tests/test_streaming_semantics.py -v`
 
   Expected: on-time, out-of-order, duplicate and too-late fixtures produce deterministic window results and counters.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add spark docs/evidence/streaming-semantics.md
@@ -362,29 +368,31 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Streaming aggregates from Task 6.
 - Produces: Separate batch and speed collections keyed by deterministic event/window/asset or user/window identifiers, plus a reconciled serving view with freshness and run metadata.
 
-- [ ] **Step 1: Create MongoDB indexes**
+  Done by Person C: `serving/` (idempotent and guarded upserts, schema/indexes, Lambda cutoff) and `spark/jobs/serving/batch_views.py`, which publishes Person B's batch run into the same views and then the cutoff. Evidence: `docs/evidence/recovery-test.md`, `spark/tests/test_batch_views.py`. The Kubernetes pod-deletion measurement stays with Task 10 step 5.
+
+- [x] **Step 1: Create MongoDB indexes**
 
   Add unique keys for idempotent upserts and query indexes for dashboard filters and freshness ordering.
 
-- [ ] **Step 2: Implement the streaming sink with `foreachBatch`**
+- [x] **Step 2: Implement the streaming sink with `foreachBatch`**
 
   Use `foreachBatch` to upsert by deterministic key, preserve `computed_at`, `source_window`, `run_id` and `data_freshness`, and count duplicate/upsert conflicts. Document that the end-to-end outcome depends on checkpointing plus idempotent MongoDB writes rather than a blanket exactly-once claim.
 
-- [ ] **Step 3: Configure persistent checkpoints**
+- [x] **Step 3: Configure persistent checkpoints**
 
   Store checkpoint state on persistent storage and separate checkpoint paths per query.
 
-- [ ] **Step 4: Reconcile Lambda batch and speed results**
+- [x] **Step 4: Reconcile Lambda batch and speed results**
 
   Keep batch and speed documents distinguishable. Define the cutoff/version rule that replaces provisional speed results with authoritative batch results, and test overlapping windows so the API never double-counts them.
 
-- [ ] **Step 5: Run restart and replay tests**
+- [x] **Step 5: Run restart and replay tests**
 
   Run: `pytest spark/tests/test_recovery_and_idempotency.py -v`
 
   Expected: restarting the query or replaying the same event IDs produces the same final serving counts without duplicate documents.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add serving spark/tests/test_recovery_and_idempotency.py docs/evidence/recovery-test.md
@@ -406,29 +414,31 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Gold feature datasets from Task 4 and interaction events from Task 6.
 - Produces: Investor segments, graph metrics, statistical outputs and model metadata in the gold layer and MongoDB serving collections.
 
-- [ ] **Step 1: Build MLlib features**
+  KMeans (silhouette 0.353, 4 clusters) and GraphFrames (422 vertices, 8,539 edges) executed on the ~1.1 million event dataset (`docs/evidence/advanced-analytics.md`).
+
+- [x] **Step 1: Build MLlib features**
 
   Assemble trade frequency, turnover, concentration, drawdown, volatility and loss-related features with explicit feature lineage.
 
-- [ ] **Step 2: Train and evaluate segments**
+- [x] **Step 2: Train and evaluate segments**
 
   Use KMeans or another documented unsupervised model, record feature scaling, cluster counts and silhouette score, and label outputs as educational segments.
 
-- [ ] **Step 3: Build the GraphFrames graph**
+- [x] **Step 3: Build the GraphFrames graph**
 
   Use pseudonymous users and assets as vertices and interactions as edges. Compute degree/PageRank/community metrics and record graph size.
 
-- [ ] **Step 4: Add statistical/time-series checks**
+- [x] **Step 4: Add statistical/time-series checks**
 
   Compare Spark outputs for returns, variance, z-score, rolling correlation and drawdown with deterministic reference calculations.
 
-- [ ] **Step 5: Verify outputs**
+- [x] **Step 5: Verify outputs**
 
   Run: `pytest spark/tests/test_advanced_analytics.py -v`
 
   Expected: model, graph and statistics outputs have stable schemas, recorded metrics and documented limitations.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add spark/jobs/analytics spark/tests/test_advanced_analytics.py docs/evidence/advanced-analytics.md
@@ -451,11 +461,13 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: MongoDB serving collections from Task 7 and Task 8.
 - Produces: Authenticated API responses containing metrics, source window, computation time and freshness; dashboard charts use processed results rather than recomputing them locally.
 
-- [ ] **Step 1: Define API responses**
+  Done by Person C for the API: `src/lib/analytics.server.ts`, `serving/api_contract.md`, 14 integration tests (`docs/evidence/analytics-api.md`).
+
+- [x] **Step 1: Define API responses**
 
   Specify response schemas for latest market metrics, portfolio risk, behavior segments, time series and pipeline health.
 
-- [ ] **Step 2: Add authorization and freshness**
+- [x] **Step 2: Add authorization and freshness**
 
   Enforce user ownership for user-level views and expose stale-data state when the freshness threshold is exceeded.
 
@@ -465,13 +477,13 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 
   Person D added the authenticated `/analytics` route with current/freshness, time-series, volatility, Lambda provenance, portfolio-risk, educational behavior and administrator pipeline-health views. The production build passes; a live cluster screenshot remains a final evidence gate.
 
-- [ ] **Step 4: Test the API path**
+- [x] **Step 4: Test the API path**
 
   Run: `pytest tests/integration/test_analytics_api.py -v`
 
   Expected: authorized requests receive the correct serving view; unauthorized requests cannot access another user's analytics.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add src serving/api_contract.md tests/integration/test_analytics_api.py
@@ -519,7 +531,7 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 
   Expected: all required workloads reach the documented ready state and communicate through Kubernetes service names.
 
-  Member A verified the local Kafka, MinIO, ingestion, topic-init, storage-init and Bronze workloads on Docker Desktop. The expanded MongoDB, Spark speed layer, app and monitoring workloads remain open because the current machine has no cluster context; Person B batch/analytics workloads are still absent.
+  Member A verified the local Kafka, MinIO, ingestion, topic-init, storage-init and Bronze workloads on Docker Desktop. The expanded MongoDB, Spark speed layer, app and monitoring workloads remain open because the current machine has no cluster context. Person B's batch CronJob (`deploy/k8s/batch.yaml`, Spark on Kubernetes with executor pods) now exists but has not been applied either.
 
 - [ ] **Step 5: Test restart behavior**
 
@@ -555,7 +567,7 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 
   Person A exposes Kafka/source/storage quality metrics, Person B exposes Spark batch/analytics metrics, Person C exposes streaming/Mongo/API metrics and Person D exposes Kubernetes/application metrics. Record Kafka lag, rates, Spark batch duration, watermark, state rows, late events, rejected events, MongoDB latency, API errors and resource use.
 
-  Person D's application/Kubernetes metrics and Person C's persisted stream metrics are connected to the shared dashboard. The step remains open because Person B's batch/analytics metrics and live cluster resource series are absent.
+  Person D's application/Kubernetes metrics, Person C's persisted stream metrics and the batch run counters (`finsight_batch_*`, `finsight_lambda_batch_cutoff_timestamp_seconds`) are connected to the shared dashboard. The step remains open because live cluster resource series have not been recorded.
 
 - [x] **Step 2: Create dashboards and alerts**
 

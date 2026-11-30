@@ -1,0 +1,71 @@
+# Spark on Kubernetes: the driver (speed-layer Deployment, batch CronJob) asks
+# the API server for executor pods. This account may only manage pods,
+# services and config maps inside the finsight namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: finsight-spark
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: finsight-spark-driver
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete", "deletecollection", "patch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps", "persistentvolumeclaims"]
+    verbs: ["create", "get", "list", "watch", "delete", "deletecollection"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: finsight-spark-driver
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+subjects:
+  - kind: ServiceAccount
+    name: finsight-spark
+    namespace: finsight
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: finsight-spark-driver
+---
+# Executor pods are created by Spark, not by kubectl; this template gives them
+# the same non-root, no-privilege settings as every other FinSight pod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: finsight-spark-executor-template
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+data:
+  executor-template.yaml: |
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: finsight
+        app.kubernetes.io/component: spark-executor
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+        - name: spark-executor
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

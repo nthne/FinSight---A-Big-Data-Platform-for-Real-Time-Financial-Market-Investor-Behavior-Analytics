@@ -13,7 +13,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     VIRTUAL_ENV=/opt/venv \
     PATH=/opt/venv/bin:$PATH \
     PYSPARK_PYTHON=/opt/venv/bin/python \
-    SPARK_CONF_DIR=/app/conf
+    SPARK_CONF_DIR=/app/conf \
+    SPARK_HOME=/opt/spark \
+    PYTHONPATH=/app
 
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes python3 python3-venv tini \
@@ -25,19 +27,22 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.lock /tmp/requirements.lock
 RUN pip install --no-cache-dir --requirement /tmp/requirements.lock \
-    && rm /tmp/requirements.lock
+    && rm /tmp/requirements.lock \
+    && ln -s "$(python -c 'import os, pyspark; print(os.path.dirname(pyspark.__file__))')" /opt/spark
 
 COPY --chown=finsight:finsight spark spark
 COPY --chown=finsight:finsight serving serving
 COPY --chown=finsight:finsight storage storage
 COPY --chown=finsight:finsight ingestion ingestion
 COPY --chown=finsight:finsight storage/minio/spark-defaults.conf conf/spark-defaults.conf
+# Executor/driver roles for Spark on Kubernetes (executor pods are started with "executor").
+COPY --chmod=0755 containers/spark/entrypoint.sh /opt/finsight/entrypoint.sh
 
 USER finsight
 
 # Resolve JVM connectors at build time; production pods do not need Maven access.
 RUN python -c "from pyspark.sql import SparkSession; packages=','.join(['org.apache.spark:spark-sql-kafka-0-10_2.13:${SPARK_VERSION}','org.apache.hadoop:hadoop-aws:${HADOOP_AWS_VERSION}','io.graphframes:graphframes-spark4_2.13:${GRAPHFRAMES_VERSION}','org.mongodb.spark:mongo-spark-connector_2.13:${MONGO_SPARK_VERSION}']); SparkSession.builder.master('local[1]').config('spark.ui.enabled','false').config('spark.jars.packages',packages).getOrCreate().stop()"
 
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/opt/finsight/entrypoint.sh"]
 CMD ["python", "-m", "spark.jobs.streaming.speed_layer"]
 
