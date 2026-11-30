@@ -1,0 +1,184 @@
+# Batch layer on Kubernetes (Lambda architecture, authoritative side).
+#
+# Nightly, one pod acts as the Spark driver (client mode) and asks for executor
+# pods with dynamic allocation (1-3 executors, shuffle tracking instead of an
+# external shuffle service). It runs, in order:
+#   1. spark.jobs.batch.market_batch     Bronze -> Silver/Gold (Person B)
+#   2. spark.jobs.analytics.advanced_batch  KMeans segments + GraphFrames (B);
+#      skipped when there are fewer than two users with distinct features
+#   3. spark.jobs.serving.batch_views    Gold -> MongoDB batch views, then the
+#      Lambda cutoff in lambda_state (Person C)
+# Run it now:  kubectl -n finsight create job --from=cronjob/finsight-batch batch-manual-001
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: finsight-batch-config
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+data:
+  batch-config.json: |
+    {
+      "market_rolling_rows": 5,
+      "known_asset_symbols": ["AAPL", "ACB", "AMZN", "BID", "BTC", "CTG", "ETH", "FPT", "GAS", "GLD", "GOLD",
+                              "GOOGL", "HPG", "MSFT", "MWG", "NASDAQ", "NVDA", "TSLA", "VCB", "VHM", "VIC", "VNM"],
+      "outlier_window_rows": 20,
+      "outlier_threshold": 5.0,
+      "outlier_min_history": 5,
+      "outlier_flat_jump": 0.2,
+      "outlier_min_jump": 0.1,
+      "outlier_centered": true,
+      "max_fill_days": 3,
+      "late_arrival_seconds": 600
+    }
+  run-batch.sh: |
+    set -eu
+    RUN_ID="nightly-$(date -u +%Y%m%dT%H%M%SZ)"
+    ROOT="${BATCH_ROOT}"
+    echo "batch run ${RUN_ID}: ${BRONZE_ROOT} -> ${ROOT}"
+    python -m spark.jobs.batch.market_batch --input "${BRONZE_ROOT}" --output "${ROOT}" \
+      --run-id "${RUN_ID}" --config /etc/finsight/batch/batch-config.json
+    ADVANCED=""
+    if python -m spark.jobs.analytics.advanced_batch \
+        --features "${ROOT}/gold/portfolio_behavior_features/run_id=${RUN_ID}" \
+        --silver "${ROOT}/silver/run_id=${RUN_ID}" --output "${ROOT}" --run-id "${RUN_ID}"; then
+      ADVANCED="--advanced-run-id ${RUN_ID}"
+    else
+      echo "advanced analytics skipped (needs at least two users with distinct features)"
+    fi
+    # shellcheck disable=SC2086
+    python -m spark.jobs.serving.batch_views --root "${ROOT}" --run-id "${RUN_ID}" ${ADVANCED}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: finsight-batch
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+spec:
+  schedule: "30 1 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 5400
+      template:
+        metadata:
+          labels:
+            app: finsight-batch
+            app.kubernetes.io/part-of: finsight
+        spec:
+          serviceAccountName: finsight-spark
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+            fsGroup: 1001
+          containers:
+            - name: batch-driver
+              image: finsight-spark:0.1.0
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "/etc/finsight/batch/run-batch.sh"]
+              envFrom:
+                - configMapRef:
+                    name: finsight-platform-config
+              env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+                - name: POD_IP
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: status.podIP
+                - name: BRONZE_ROOT
+                  value: s3a://fin-sight/bronze
+                - name: BATCH_ROOT
+                  value: s3a://fin-sight/batch
+                - name: SINK_MODE
+                  value: executor
+                - name: PYSPARK_SUBMIT_ARGS
+                  value: >-
+                    --master k8s://https://kubernetes.default.svc:443
+                    --deploy-mode client
+                    --driver-memory 1g
+                    --conf spark.driver.host=$(POD_IP)
+                    --conf spark.driver.bindAddress=0.0.0.0
+                    --conf spark.driver.port=7078
+                    --conf spark.driver.blockManager.port=7079
+                    --conf spark.kubernetes.namespace=finsight
+                    --conf spark.kubernetes.driver.pod.name=$(POD_NAME)
+                    --conf spark.kubernetes.authenticate.driver.serviceAccountName=finsight-spark
+                    --conf spark.kubernetes.container.image=finsight-spark:0.1.0
+                    --conf spark.kubernetes.container.image.pullPolicy=IfNotPresent
+                    --conf spark.kubernetes.executor.podNamePrefix=finsight-batch
+                    --conf spark.kubernetes.executor.podTemplateFile=/etc/finsight/spark/executor-template.yaml
+                    --conf spark.kubernetes.executor.podTemplateContainerName=spark-executor
+                    --conf spark.dynamicAllocation.enabled=true
+                    --conf spark.dynamicAllocation.shuffleTracking.enabled=true
+                    --conf spark.dynamicAllocation.minExecutors=1
+                    --conf spark.dynamicAllocation.initialExecutors=2
+                    --conf spark.dynamicAllocation.maxExecutors=3
+                    --conf spark.dynamicAllocation.executorIdleTimeout=60s
+                    --conf spark.executor.cores=1
+                    --conf spark.executor.memory=1g
+                    --conf spark.kubernetes.executor.request.cores=250m
+                    --conf spark.kubernetes.executor.limit.cores=1
+                    --conf spark.sql.adaptive.enabled=true
+                    --conf spark.kubernetes.executor.secretKeyRef.AWS_ACCESS_KEY_ID=finsight-platform-secrets:minio-access-key
+                    --conf spark.kubernetes.executor.secretKeyRef.AWS_SECRET_ACCESS_KEY=finsight-platform-secrets:minio-secret-key
+                    --conf spark.executorEnv.AWS_REGION=us-east-1
+                    pyspark-shell
+                - name: MONGO_URI
+                  valueFrom:
+                    secretKeyRef:
+                      name: finsight-platform-secrets
+                      key: mongodb-writer-uri
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: finsight-platform-secrets
+                      key: minio-access-key
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: finsight-platform-secrets
+                      key: minio-secret-key
+              ports:
+                - name: driver-rpc
+                  containerPort: 7078
+                - name: blockmanager
+                  containerPort: 7079
+                - name: spark-ui
+                  containerPort: 4040
+              volumeMounts:
+                - name: batch-config
+                  mountPath: /etc/finsight/batch
+                  readOnly: true
+                - name: executor-template
+                  mountPath: /etc/finsight/spark
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 1280Mi
+                limits:
+                  cpu: "2"
+                  memory: 1792Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+                readOnlyRootFilesystem: false
+          volumes:
+            - name: batch-config
+              configMap:
+                name: finsight-batch-config
+            - name: executor-template
+              configMap:
+                name: finsight-spark-executor-template
