@@ -1,8 +1,8 @@
 # Person B: Batch and Advanced Analytics Evidence
 
-**Owner:** Person B · **Status:** implementation and deterministic tests are
-authored; local test results are recorded below. Container-scale and cluster
-measurements remain pending.
+**Owner:** Person B · **Status:** implemented, unit-tested and run once on
+~1 million events in local mode (2026-11-23, below). The run on Kubernetes
+executors remains pending.
 
 ## Implemented
 
@@ -52,27 +52,27 @@ Linux/container before treating it as integration-tested. The GraphFrames
 test validates the missing optional dependency diagnostic in this environment;
 GraphFrames algorithms themselves remain unverified here.
 
-## Measurement boundary and remaining evidence
+## Measured run on ~1 million events (2026-11-23)
 
-No Spark throughput, p95 latency, shuffle, peak-memory, cluster-scaling or
-GraphFrames execution result is claimed by this document. The repository has
-a Person A 1-million-event generation benchmark, but event generation is not
-a Spark batch benchmark and cannot be substituted for one.
+`python -m spark.jobs.batch.experiments lambda` ran the whole batch layer once on the dataset
+described in `spark-optimization.md` (492,509 real quotes plus 400 simulated investors,
+1,061,388 events), Spark 4.0.4 `local[4]`, 3 GB driver, WSL2:
 
-Required follow-up measurements:
+| Step | Runtime | Result |
+|---|---:|---|
+| `market_batch.run_batch` | 392.8 s | 1,061,378 Silver rows, 10 rejected, 11 Gold datasets |
+| `advanced_batch` (KMeans + GraphFrames 0.12.3) | 174.1 s, 961 stages | see below |
+| `batch_views.publish_run` to MongoDB 8.0 | 100.9 s | 443,145 market windows, 535,819 activity windows, 400 risk and 400 segment documents, 4 cutoffs |
 
-1. Run the batch job on the 1-million-event Bronze replay and record input
-   size, executor/driver resources, runtime, processed rows and rejected rows.
-2. Compare baseline and optimized broadcast/sort-merge/multi-join plans on the
-   same data. Capture Spark UI/event-log shuffle and peak-memory metrics.
-3. Compare cached/non-cached and catalog-bucketed/non-bucketed runs only after
-   the persistent metastore is configured; keep each optimization only if the
-   measured workload improves.
-4. Execute the GraphFrames package on the target Spark image and record graph
-   size, algorithm settings and output counts.
-5. Record KMeans silhouette and cluster profiles from the replay data; cluster
-   numbers are arbitrary and must not be interpreted as investor diagnoses.
+**KMeans** on the 13 user features (StandardScaler, seed 42, `max_clusters = 4`): 400 training
+rows, 400 distinct vectors, 4 clusters of 76 / 92 / 140 / 92 users, **silhouette 0.376**. The
+simulator gives users one of three trading intensities, so the clusters mostly separate those
+groups; with simulated users this shows that the pipeline works, not anything about real
+investors. Cluster numbers are arbitrary and labelled `educational_segment`.
 
-These steps are intentionally marked pending until run in the target Spark
-environment; the test fixture outputs are correctness checks, not performance
-claims.
+**GraphFrames**: 422 vertices (400 investors, 22 assets), 8,489 investor-asset edges, degree,
+PageRank (10 iterations) and label propagation. This is the first execution of the GraphFrames
+algorithms in the project; the unit test still skips them without `FINSIGHT_TEST_GRAPHFRAMES=1`.
+
+Still open: the same run on Kubernetes executors (`deploy/k8s/batch.yaml`), repeated runs, and
+real (non-simulated) user activity once the application produces it.
