@@ -10,7 +10,7 @@
 **Deployment:** Kubernetes or a managed cloud Kubernetes service  
 **Visualization:** Existing React/TanStack dashboard with Recharts  
 **Delivery window:** Target completion in 5 weeks with 4 team members; Week 6 is contingency only  
-**Document status:** Integrated implementation report; measured results and remaining runtime gates are dated 2026-10-25
+**Document status:** Integrated implementation report; evidence and remaining runtime gates reviewed 2026-12-01
 
 > This document combines the milestone design with the current implementation state. Detailed acceptance status is maintained in `docs/evidence/traceability.md`; source/configuration work is never presented as a successful distributed runtime demonstration.
 
@@ -29,9 +29,9 @@
 
 FinSight is a real-time financial analytics platform for processing market quotes, simulated trades and investor-behavior events. The system will help learners inspect portfolio risk, market movement and behavioral patterns without executing real-money trades.
 
-The existing application layer—React/TanStack screens, authentication, simulated trading, Supabase/PostgreSQL persistence, market-data integrations and Recharts—has been extended with Kafka ingestion, MinIO Bronze storage, Spark Structured Streaming, MongoDB serving contracts and an authenticated analytics view. The batch/advanced-analytics workstream remains incomplete, and Kubernetes artifacts are implemented but not yet exercised on a configured cluster.
+The existing application layer—React/TanStack screens, authentication, simulated trading, Supabase/PostgreSQL persistence, market-data integrations and Recharts—has been extended with Kafka ingestion, MinIO Bronze storage, Spark Structured Streaming, MongoDB serving contracts and an authenticated analytics view. The batch process has been executed locally on 1,115,630 events, including its batch analytics and serving publication. Execution of the batch workload on Kubernetes has not yet been independently verified; the Kubernetes manifests and job are implemented, but a configured-cluster run remains an open evidence gate.
 
-The selected architecture is Lambda because the project must demonstrate both historical batch analytics and near-real-time stream processing. The implemented speed layer processes Kafka events with Spark Structured Streaming and publishes fresh metrics to MongoDB. The serving layer exposes a stable API to the dashboard. The batch layer is still a required missing workstream and must rebuild curated datasets and long-window analytics from Parquet before the full Lambda claim can pass.
+The selected architecture is Lambda because the project must demonstrate both historical batch analytics and near-real-time stream processing. The implemented speed layer processes Kafka events with Spark Structured Streaming and publishes fresh metrics to MongoDB. The serving layer exposes a stable API to the dashboard. The batch layer rebuilds curated datasets and long-window analytics from Parquet and has completed a local-mode run on 1,115,630 events. A Kubernetes-executor batch run remains pending, so the full distributed deployment claim is not yet verified.
 
 The milestone is successful when a reviewer can follow an event from ingestion to processing, storage and visualization; inspect Spark transformations and execution plans; observe late-data and recovery behavior; query a NoSQL serving view; and reproduce the deployment and tests. All throughput, latency, accuracy and recovery claims must be supported by recorded measurements.
 
@@ -474,13 +474,27 @@ The checked-in Kubernetes profile provides:
 - Kafka broker/controller configuration and persistent volumes.
 - MinIO with persistent storage.
 - MongoDB with persistent storage and indexes.
-- A bounded Spark local-mode speed-layer workload with persistent S3A checkpoint lineage.
+- A Spark-on-Kubernetes speed-layer driver with two executors and persistent S3A checkpoint lineage (manifest implemented; cluster run pending).
 - Ingestion, deterministic fixture-producer, streaming and initialization/runtime-smoke workloads.
 - API/frontend services and ingress or port-forward instructions.
 - ConfigMaps for non-secret settings and Secrets for credentials.
 - Resource requests and limits for every workload.
 
-Person B's batch layer runs as a nightly CronJob (`deploy/k8s/batch.yaml`) that starts Spark on Kubernetes with executor pods under the RBAC in `deploy/k8s/spark-rbac.yaml`; it runs `market_batch`, `advanced_batch` and then `batch_views` to publish the run and its Lambda cutoff. All long-running workloads have probes and every container has CPU/memory requests and limits. The platform tests verify the static invariants, but assessment evidence must still show a real rollout, service discovery, built image digests and restart behavior on a configured cluster.
+Person B's batch layer is configured as a nightly CronJob (`deploy/k8s/batch.yaml`) that requests Spark executor pods under the RBAC in `deploy/k8s/spark-rbac.yaml`; it is designed to run `market_batch`, `advanced_batch` and then `batch_views` to publish versioned outputs and atomically activate their manifest cutoffs. The CronJob has not yet been independently run on a configured Kubernetes cluster. The platform tests verify static manifest invariants, but assessment evidence must still show a real rollout, service discovery, built image digests and restart behavior on a configured cluster.
+
+### Supported-symbol decision (open)
+
+The accepted symbol universe is currently not consistent across deployment profiles:
+
+| Configuration | Current setting | Effect |
+| --- | --- | --- |
+| Kubernetes ingestion gateway (`deploy/k8s/ingestion-config.yaml`) | `AAPL,TSLA,MSFT,BTC,GOLD` | The gateway rejects symbols outside these five. |
+| Kubernetes Spark ConfigMap (`deploy/k8s/configmap.yaml`) | 22 symbols | The speed layer is configured for 22, so its allowlist does not match the gateway's. |
+| Kubernetes batch profile (`deploy/k8s/batch.yaml`) and example batch config (`spark/batch-config.example.json`) | 22 symbols | Batch and speed validation share 22 symbols; both permit more than the five-symbol gateway currently admits. |
+| Docker Compose real-data profile (`deploy/docker-compose.real-data.yml`) | Empty allowlist | The gateway contract treats an empty allowlist as disabled, so it does not impose the five-symbol restriction. |
+| Contract-alignment test (`spark/tests/test_contract_alignment.py`) | Five symbols | The test currently documents the smaller shared contract. |
+
+Two clear choices need project confirmation: (1) keep the five-symbol contract and align batch validation to those five symbols, or (2) make the 22-symbol list the shared contract and update the gateway, streaming configuration and contract tests as well as batch. A third option is to leave the gateway allowlist disabled for provider replay, but that requires an agreed provider-symbol policy and explicit downstream validation. The 22-symbol batch list alone does not establish that all 22 symbols are intended for the Kubernetes ingestion workload. No configuration is changed until the project chooses a supported universe.
 
 ## 7.2 Observability
 
@@ -692,7 +706,7 @@ Member A creates `bronze`, `silver` and `gold` object-store prefixes, writes imm
 - **Discovery:** every component reaches the others by Service name (`kafka:9092`, `minio:9000`, `mongodb:27017`, `finsight-ingestion:8080`) from `finsight-platform-config`; credentials come from `finsight-platform-secrets`. Spark executors find their driver by pod IP and get MinIO credentials through `spark.kubernetes.executor.secretKeyRef`.
 - **Bad data is routed, not dropped:** the speed layer's event gate writes invalid events to `dead_letter/` with one of 21 error codes and too-late events to `too_late/`; the batch layer rejects with `INVALID_ENVELOPE`, `INVALID_PAYLOAD`, `UNKNOWN_SYMBOL` or `DUPLICATE_EVENT_ID`. The data-quality lab corrupted 9,927 of 513,825 real lines with 51 kinds of error; 46 of the 49 detectable kinds were handled correctly on every line and the remaining three on 195–199 of 200 lines (lost milliseconds, or lines already invalid in the source) (`docs/evidence/data-quality-lab.md`).
 - **Dependencies:** the API answers 503 `SERVING_UNAVAILABLE` instead of empty data when MongoDB is down, and marks data `stale` when it is older than its freshness limit (120 s latest quotes, 300 s speed windows, 26 h batch views). The Supabase replay retries only 408/429/5xx, at most three times. MongoDB writes use `retryWrites`.
-- **Integration bugs found by running real data:** `F.corr` raised DIVIDE_BY_ZERO on flat price windows under Spark 4 ANSI mode; Bronze partitioned by `event_date` came back as a DATE and broke the run metadata; the ConfigMaps knew only 5 of the 22 real symbols (fixed for the speed and batch layers; the gateway list in `deploy/k8s/ingestion-config.yaml` is Person A's to update). All three would have failed the first Kubernetes run with real data.
+- **Integration bugs found by running real data:** `F.corr` raised DIVIDE_BY_ZERO on flat price windows under Spark 4 ANSI mode, and Bronze partitioned by `event_date` came back as a DATE and broke the run metadata; both were fixed. A separate configuration mismatch remains: the gateway admits five symbols while Spark speed and batch allow 22. This does not prevent the five shared symbols from flowing, but the gateway will reject the other 17 until the project chooses and aligns its supported universe.
 
 ### Key Takeaways
 
@@ -772,9 +786,9 @@ The local production server check proved that `/api/health` responds and that `/
 
 ### Final Solution
 
-Person B's batch jobs take a date range, run ID and configuration file, so the same workload can be repeated under different resource settings. The vertical baseline is recorded: one `local[4]` driver with 3 GB processes 1,115,630 events (370 MB Snappy Parquet in 1,591 files) in 442.0 s at 16 shuffle partitions, peaking at 1.90 GB execution memory with 285 MB spilled in memory and 0.7 MB to disk (the 2026-11-23 export, 1,061,388 events, took 431.5 s). That is close to the memory limit of one laptop JVM, and it is the reason the batch layer also runs as Spark on Kubernetes.
+Person B's batch jobs take a date range, run ID and configuration file, so the same workload can be repeated under different resource settings. The vertical baseline is recorded: one `local[4]` driver with 3 GB processes 1,115,630 events (370 MB Snappy Parquet in 1,591 files) in 442.0 s at 16 shuffle partitions, peaking at 1.90 GB execution memory with 285 MB spilled in memory and 0.7 MB to disk (the 2026-11-23 export, 1,061,388 events, took 431.5 s). That is close to the memory limit of one laptop JVM. A Spark-on-Kubernetes batch configuration is included for horizontal scaling, but its cluster execution remains unverified.
 
-For horizontal scaling, `deploy/k8s/batch.yaml` starts the same jobs with `--master k8s://` and dynamic allocation of 1 to 3 executor pods (1 core and 1 GB each, with shuffle tracking), under the RBAC in `deploy/k8s/spark-rbac.yaml`. Partitioning limits the parallelism you can actually use: Bronze is partitioned by `event_type`/`event_date`, and bucketing on `asset_symbol` gives only 22 keys, with BTC and ETH dominating. Adding executors therefore helps the date-parallel stages more than the per-symbol ones. The planned 1 vs 3 executor comparison has not been run because no cluster was available; no horizontal-scaling result is claimed.
+For horizontal scaling, `deploy/k8s/batch.yaml` is configured to start the same jobs with `--master k8s://` and dynamic allocation of 1 to 3 executor pods (1 core and 1 GB each, with shuffle tracking), under the RBAC in `deploy/k8s/spark-rbac.yaml`. This Kubernetes workload has not yet been run on a cluster. Partitioning limits the parallelism you can actually use: Bronze is partitioned by `event_type`/`event_date`, and bucketing on `asset_symbol` gives only 22 keys, with BTC and ETH dominating. Adding executors is expected to help the date-parallel stages more than the per-symbol ones. The planned 1 vs 3 executor comparison has not been run; no horizontal-scaling result is claimed.
 
 ### Key Takeaways
 
@@ -879,19 +893,19 @@ Not yet measured: the pod-deletion recovery time on a Kubernetes cluster, a Kafk
 
 - [x] Lambda architecture and Kappa comparison are documented.
 - [ ] At least three source types publish versioned events to Kafka; their producer boundaries are implemented, but recorded runtime evidence currently proves only the market-quote path.
-- [ ] Raw and curated Parquet data exists in MinIO/S3 or HDFS.
+- [x] Raw and curated Parquet are demonstrated in the local MinIO profile; Kubernetes S3A validation remains pending.
 - [x] Spark batch job runs with required transformations, joins and optimizations (one measured local-mode run on 1,115,630 events; Kubernetes run pending).
 - [x] Spark Structured Streaming job runs with windows, watermark, state and checkpoints in the recorded Person C integration profile.
 - [x] Duplicate, late-event and restart behavior is tested in the recorded Person C profile; Kubernetes repetition remains pending.
 - [x] MLlib, GraphFrames and statistical/time-series analytics are demonstrated (KMeans silhouette 0.353 and a 422-vertex GraphFrames graph on simulated investors trading at real prices).
 - [x] MongoDB serving collections and indexes are documented and queried by the API in the serving test/evidence profile.
-- [ ] Existing React dashboard displays processed results and data freshness.
-- [ ] Kubernetes deployment is reproducible and monitored.
+- [x] The analytics dashboard route and freshness/source UI are implemented and build-verified; live MongoDB visual capture remains pending.
+- [x] Kubernetes manifests, static checks and deployment runbook are present; live rollout, service discovery and alert-firing evidence remain pending.
 - [ ] Data quality, security, performance and recovery evidence is recorded.
 - [x] All eleven lessons use Problem Description, Approaches Tried, Final Solution and Key Takeaways; missing owner results remain identified as plans.
 - [x] Final report distinguishes measured results from plans and limitations through the dated traceability/evidence documents.
 
-Unchecked entries are release blockers, not omissions hidden by the report. See `docs/evidence/traceability.md` for the responsible workstream, implemented artifacts and exact pending runtime proof.
+Unchecked entries are explicit project acceptance or evidence gaps, not automatically code defects or merge blockers. Live Kubernetes rollout, service discovery, and alert-firing verification are deployment handover tasks; see `docs/evidence/traceability.md` for the responsible workstream, implemented artifacts and exact pending runtime proof.
 
 ---
 

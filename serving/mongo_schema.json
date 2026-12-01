@@ -97,6 +97,70 @@
       },
       "indexes": []
     },
+    "batch_publication_state": {
+      "owner": "B owns the fenced lease and atomically switches the active publication",
+      "indexes": []
+    },
+    "batch_asset_time_series": {
+      "owner": "B; versioned, non-serving market windows until publication commit",
+      "validator": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["publication_id", "series_key", "layer", "asset_symbol", "granularity", "window_start", "window_end", "computed_at", "run_id"],
+          "properties": {
+            "publication_id": { "bsonType": "string" },
+            "series_key": { "bsonType": "string" },
+            "layer": { "enum": ["batch"] },
+            "asset_symbol": { "bsonType": "string" },
+            "granularity": { "bsonType": "string" },
+            "window_start": { "bsonType": "date" },
+            "window_end": { "bsonType": "date" },
+            "quote_count": { "bsonType": ["int", "long"], "minimum": 0 },
+            "computed_at": { "bsonType": "date" },
+            "run_id": { "bsonType": "string" }
+          }
+        }
+      },
+      "indexes": [
+        { "name": "publication_series_unique", "keys": { "publication_id": 1, "series_key": 1 }, "unique": true },
+        { "name": "publication_market_lookup", "keys": { "publication_id": 1, "asset_symbol": 1, "granularity": 1, "window_end": -1 } }
+      ]
+    },
+    "batch_user_activity": {
+      "owner": "B; versioned, non-serving user windows until publication commit",
+      "validator": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["publication_id", "series_key", "layer", "user_id", "granularity", "window_start", "window_end", "computed_at"],
+          "properties": {
+            "publication_id": { "bsonType": "string" },
+            "series_key": { "bsonType": "string" },
+            "layer": { "enum": ["batch"] },
+            "user_id": { "bsonType": "string", "pattern": "^usr_[a-f0-9]{64}$" },
+            "granularity": { "bsonType": "string" },
+            "window_start": { "bsonType": "date" },
+            "window_end": { "bsonType": "date" },
+            "computed_at": { "bsonType": "date" }
+          }
+        }
+      },
+      "indexes": [
+        { "name": "publication_series_unique", "keys": { "publication_id": 1, "series_key": 1 }, "unique": true },
+        { "name": "publication_user_lookup", "keys": { "publication_id": 1, "user_id": 1, "granularity": 1, "window_end": -1 } }
+      ]
+    },
+    "batch_portfolio_risk_views": {
+      "owner": "B; versioned risk views until publication commit",
+      "indexes": [
+        { "name": "publication_user_lookup", "keys": { "publication_id": 1, "user_id": 1, "computed_at": -1 } }
+      ]
+    },
+    "batch_investor_behavior_segments": {
+      "owner": "B; versioned segment views until publication commit",
+      "indexes": [
+        { "name": "publication_user_lookup", "keys": { "publication_id": 1, "user_id": 1, "computed_at": -1 } }
+      ]
+    },
     "stream_state": { "owner": "C", "indexes": [] },
     "portfolio_risk_views": {
       "owner": "B",

@@ -2,12 +2,19 @@ from __future__ import annotations
 
 import math
 import os
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from pyspark.sql import functions as F
 
+from spark.jobs.analytics import advanced_batch
 from spark.jobs.analytics.behavior_ml import (
     FEATURE_COLUMNS,
+    InsufficientFeatureDataError,
     add_behavior_classification,
     classify_behavior,
     train_investor_segments,
@@ -53,6 +60,137 @@ def test_mllib_segments_record_features_scaling_and_silhouette(spark):
     assert math.isfinite(result.metadata["silhouette"])
     assert result.metadata["feature_columns"] == list(FEATURE_COLUMNS)
     assert result.metadata["zero_imputed_feature_values"]["turnover"] == 1
+
+
+def test_mllib_reports_insufficient_distinct_features_with_specific_error(spark):
+    row = (1.0, 10.0, 0.1, -0.01, 0.01, 5.0, 2.0)
+    features = spark.createDataFrame([row, row], list(FEATURE_COLUMNS))
+
+    with pytest.raises(InsufficientFeatureDataError, match="distinct feature vectors"):
+        train_investor_segments(features)
+
+
+@pytest.mark.parametrize(
+    ("error", "expected_status"),
+    [
+        (InsufficientFeatureDataError("not enough distinct rows"), 42),
+        (RuntimeError("storage unavailable"), None),
+    ],
+)
+def test_advanced_batch_cli_only_uses_skip_status_for_insufficient_data(
+    monkeypatch, error, expected_status
+):
+    class FakeSpark:
+        stopped = False
+
+        def stop(self):
+            self.stopped = True
+
+    class FakeBuilder:
+        def appName(self, _name):
+            return self
+
+        def config(self, *_args):
+            return self
+
+        def getOrCreate(self):
+            return fake_spark
+
+    fake_spark = FakeSpark()
+    monkeypatch.setattr(
+        advanced_batch,
+        "SparkSession",
+        SimpleNamespace(builder=FakeBuilder()),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "advanced_batch",
+            "--features",
+            "features",
+            "--silver",
+            "silver",
+            "--output",
+            "output",
+            "--run-id",
+            "test",
+        ],
+    )
+
+    def fail_run(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(advanced_batch, "run_advanced_analytics", fail_run)
+    if expected_status is None:
+        with pytest.raises(RuntimeError, match="storage unavailable"):
+            advanced_batch.main()
+    else:
+        assert advanced_batch.main() == expected_status
+    assert fake_spark.stopped
+
+
+@pytest.mark.parametrize(
+    ("failure_kind", "expected_status"),
+    [("insufficient", 42), ("unexpected", None)],
+)
+def test_advanced_batch_process_exit_status(failure_kind, expected_status):
+    child_script = textwrap.dedent(
+        """
+        import sys
+        from types import SimpleNamespace
+        from spark.jobs.analytics import advanced_batch
+
+        failure_kind = sys.argv[1]
+
+        class FakeSpark:
+            def stop(self):
+                pass
+
+        class FakeBuilder:
+            def appName(self, _name):
+                return self
+
+            def config(self, *_args):
+                return self
+
+            def getOrCreate(self):
+                return FakeSpark()
+
+        advanced_batch.SparkSession = SimpleNamespace(builder=FakeBuilder())
+
+        def fail_run(*_args, **_kwargs):
+            if failure_kind == "insufficient":
+                raise advanced_batch.InsufficientFeatureDataError("not enough distinct rows")
+            raise RuntimeError("storage unavailable")
+
+        advanced_batch.run_advanced_analytics = fail_run
+        sys.argv = [
+            "advanced_batch",
+            "--features", "features",
+            "--silver", "silver",
+            "--output", "output",
+            "--run-id", "test",
+        ]
+        raise SystemExit(advanced_batch.main())
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", child_script, failure_kind],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+    if expected_status is not None:
+        assert result.returncode == expected_status
+        assert "advanced analytics skipped" in result.stderr
+    else:
+        assert result.returncode != 0
+        assert result.returncode != 42
+        assert "RuntimeError: storage unavailable" in result.stderr
 
 
 def test_statistics_reference_and_spark_series_match(spark):

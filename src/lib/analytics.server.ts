@@ -8,6 +8,7 @@ import type { Db, Document } from "mongodb";
 
 import { pseudonymizeUserId } from "../../ingestion/producers/app_event_producer";
 import { observeAnalyticsRequest } from "./app-metrics.server";
+import { parseActiveBatchPublication, type ActiveBatchPublication } from "./batch-publication.ts";
 
 export const DISCLAIMER = "Educational analytics on simulated trading. Not investment advice.";
 
@@ -15,13 +16,19 @@ export const DISCLAIMER = "Educational analytics on simulated trading. Not inves
 const COLLECTIONS = {
   latest: "latest_market_metrics",
   series: "asset_time_series_summary",
+  batchSeries: "batch_asset_time_series",
   activity: "user_activity_windows",
+  batchActivity: "batch_user_activity",
   sessions: "user_sessions",
   risk: "portfolio_risk_views",
+  batchRisk: "batch_portfolio_risk_views",
   segments: "investor_behavior_segments",
+  batchSegments: "batch_investor_behavior_segments",
   metrics: "pipeline_quality_metrics",
   lambda: "lambda_state",
+  publication: "batch_publication_state",
 } as const;
+const PUBLICATION_CONTROL_ID = "control";
 const STALE_AFTER_SECONDS = { latest: 120, speed: 300, batch: 26 * 3600, pipeline: 300 } as const;
 const MARKET_GRANULARITIES = ["1m", "5m_rolling", "1d"];
 const ACTIVITY_GRANULARITIES = ["5m", "1d"];
@@ -151,6 +158,13 @@ async function readCutoff(db: Db, dataset: string): Promise<Date | null> {
   return asDate(doc?.batch_cutoff);
 }
 
+async function readActivePublication(db: Db): Promise<ActiveBatchPublication | null> {
+  const state = await db
+    .collection<Document>(COLLECTIONS.publication)
+    .findOne({ _id: PUBLICATION_CONTROL_ID as never });
+  return parseActiveBatchPublication(state?.active_publication);
+}
+
 /** Lambda rule from serving/lambda_reconciliation.py: exactly one layer per window. */
 function servingFilter(cutoff: Date | null): Document {
   if (!cutoff) return { layer: "speed" };
@@ -178,25 +192,59 @@ function onePerWindow(docs: Document[]): Document[] {
 async function windowSeries(
   ctx: RouteContext,
   collection: string,
+  versionedCollection: string,
   dataset: string,
   match: Document,
   limit: number,
   from: Date | null = null,
   to: Date | null = null,
 ) {
-  const cutoff = await readCutoff(ctx.db, dataset);
+  const publication = await readActivePublication(ctx.db);
+  const cutoff = publication
+    ? asDate(publication.cutoffs[dataset])
+    : await readCutoff(ctx.db, dataset);
   const range: Document = {};
   if (from) range.$gte = from;
   if (to) range.$lt = to;
-  const filter: Document = { ...match, ...servingFilter(cutoff) };
-  if (from || to) filter.window_start = range;
-  const docs = await ctx.db
-    .collection(collection)
-    .find(filter)
-    .sort({ window_start: -1 })
-    .limit(limit)
-    .toArray();
-  const points = onePerWindow(docs);
+  const windowRange = from || to ? { window_start: range } : {};
+  let docs: Document[];
+  if (publication) {
+    const speedFilter: Document = { ...match, layer: "speed", ...windowRange };
+    if (cutoff) speedFilter.window_end = { $gt: cutoff };
+    const [speed, batch] = await Promise.all([
+      ctx.db
+        .collection(collection)
+        .find(speedFilter)
+        .sort({ window_start: -1 })
+        .limit(limit)
+        .toArray(),
+      cutoff
+        ? ctx.db
+            .collection(versionedCollection)
+            .find({
+              ...match,
+              layer: "batch",
+              publication_id: publication.publication_id,
+              window_end: { $lte: cutoff },
+              ...windowRange,
+            })
+            .sort({ window_start: -1 })
+            .limit(limit)
+            .toArray()
+        : Promise.resolve([]),
+    ]);
+    docs = [...speed, ...batch];
+  } else {
+    const filter: Document = { ...match, ...servingFilter(cutoff), ...windowRange };
+    docs = await ctx.db
+      .collection(collection)
+      .find(filter)
+      .sort({ window_start: -1 })
+      .limit(limit)
+      .toArray();
+  }
+  const reconciled = onePerWindow(docs);
+  const points = publication ? reconciled.slice(-limit) : reconciled;
   const last = points.at(-1);
   const staleAfter =
     last?.layer === "batch" ? STALE_AFTER_SECONDS.batch : STALE_AFTER_SECONDS.speed;
@@ -207,6 +255,12 @@ async function windowSeries(
       dataset,
       layers: [...new Set(points.map((p) => p.layer))].sort(),
       batch_cutoff: iso(cutoff),
+      ...(publication
+        ? {
+            batch_collection: versionedCollection,
+            publication_id: publication.publication_id,
+          }
+        : {}),
     },
     freshness: last
       ? freshness(
@@ -228,10 +282,18 @@ function windowFields(doc: Document) {
   };
 }
 
-async function latestUserDoc(ctx: RouteContext, collection: string): Promise<RouteResult> {
+async function latestUserDoc(
+  ctx: RouteContext,
+  collection: string,
+  versionedCollection: string,
+): Promise<RouteResult> {
+  const publication = await readActivePublication(ctx.db);
+  const sourceCollection = publication ? versionedCollection : collection;
+  const filter: Document = { user_id: ctx.analyticsUserId() };
+  if (publication) filter.publication_id = publication.publication_id;
   const doc = await ctx.db
-    .collection(collection)
-    .find({ user_id: ctx.analyticsUserId() }, { projection: { _id: 0, user_id: 0 } })
+    .collection(sourceCollection)
+    .find(filter, { projection: { _id: 0, user_id: 0, publication_id: 0 } })
     .sort({ computed_at: -1 })
     .limit(1)
     .next();
@@ -242,7 +304,11 @@ async function latestUserDoc(ctx: RouteContext, collection: string): Promise<Rou
     : null;
   return {
     data,
-    source: { collection, layers: ["batch"] },
+    source: {
+      collection: sourceCollection,
+      layers: ["batch"],
+      ...(publication ? { publication_id: publication.publication_id } : {}),
+    },
     freshness: doc
       ? freshness(
           asDate(doc.computed_at),
@@ -330,6 +396,7 @@ const ROUTES: Record<string, Route> = {
       const series = await windowSeries(
         ctx,
         COLLECTIONS.series,
+        COLLECTIONS.batchSeries,
         `market:${granularity}`,
         { asset_symbol: symbol, granularity },
         limit,
@@ -367,6 +434,7 @@ const ROUTES: Record<string, Route> = {
       const series = await windowSeries(
         ctx,
         COLLECTIONS.activity,
+        COLLECTIONS.batchActivity,
         `user_activity:${granularity}`,
         { user_id: ctx.analyticsUserId(), granularity },
         limit,
@@ -426,15 +494,17 @@ const ROUTES: Record<string, Route> = {
     },
   },
 
-  "me/risk": { handler: (ctx) => latestUserDoc(ctx, COLLECTIONS.risk) },
-  "me/segment": { handler: (ctx) => latestUserDoc(ctx, COLLECTIONS.segments) },
+  "me/risk": { handler: (ctx) => latestUserDoc(ctx, COLLECTIONS.risk, COLLECTIONS.batchRisk) },
+  "me/segment": {
+    handler: (ctx) => latestUserDoc(ctx, COLLECTIONS.segments, COLLECTIONS.batchSegments),
+  },
 
   "pipeline/health": {
     admin: true,
     async handler(ctx) {
       const metrics = ctx.db.collection(COLLECTIONS.metrics);
       const since = new Date(ctx.now.getTime() - 24 * 3600 * 1000);
-      const [progress, gates, lambda] = await Promise.all([
+      const [progress, gates, lambda, publication] = await Promise.all([
         metrics
           .aggregate([
             { $match: { kind: "progress" } },
@@ -446,6 +516,7 @@ const ROUTES: Record<string, Route> = {
           .toArray(),
         metrics.find({ kind: "gate", computed_at: { $gte: since } }).toArray(),
         ctx.db.collection(COLLECTIONS.lambda).find({}).sort({ _id: 1 }).toArray(),
+        readActivePublication(ctx.db),
       ]);
       const byError: Record<string, number> = {};
       let invalidTotal = 0;
@@ -482,11 +553,17 @@ const ROUTES: Record<string, Route> = {
             too_late: tooLate,
             by_error_code: byError,
           },
-          lambda: lambda.map((l) => ({
-            dataset: l._id,
-            batch_cutoff: iso(l.batch_cutoff),
-            batch_run_id: l.batch_run_id,
-          })),
+          lambda: publication
+            ? Object.entries(publication.cutoffs).map(([dataset, batch_cutoff]) => ({
+                dataset,
+                batch_cutoff: iso(batch_cutoff),
+                batch_run_id: publication.run_id,
+              }))
+            : lambda.map((l) => ({
+                dataset: l._id,
+                batch_cutoff: iso(l.batch_cutoff),
+                batch_run_id: l.batch_run_id,
+              })),
         },
         source: { collection: COLLECTIONS.metrics },
         freshness: freshness(newest, newest, STALE_AFTER_SECONDS.pipeline, ctx.now),

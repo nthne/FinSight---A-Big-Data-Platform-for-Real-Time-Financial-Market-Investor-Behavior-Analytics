@@ -64,6 +64,43 @@ def asset_type(symbol: str) -> str:
     return "vn_stock" if symbol in VN_STOCKS else "us_stock"
 
 
+def _publication_collection_counts(db, publication_id: str) -> dict[str, int]:
+    if not publication_id:
+        raise ValueError("a committed publication_id is required for collection counts")
+
+    from serving.mongo_sink import (
+        BATCH_ASSET_TIME_SERIES,
+        BATCH_PORTFOLIO_RISK,
+        BATCH_SEGMENTS,
+        BATCH_USER_ACTIVITY,
+    )
+
+    return {
+        name: db[name].count_documents({"publication_id": publication_id})
+        for name in (
+            BATCH_ASSET_TIME_SERIES,
+            BATCH_USER_ACTIVITY,
+            BATCH_PORTFOLIO_RISK,
+            BATCH_SEGMENTS,
+        )
+    }
+
+
+def _batch_view_report(measurement: dict, summary: dict, db) -> dict:
+    if summary.get("published") is not True:
+        raise RuntimeError("batch experiment returned without committing a publication")
+    publication_id = summary.get("publication_id")
+    if not isinstance(publication_id, str) or not publication_id:
+        raise RuntimeError("committed batch experiment has no publication_id")
+    return {
+        **measurement,
+        "publication_id": publication_id,
+        "datasets": summary["datasets"],
+        "views": summary["views"],
+        "collections": _publication_collection_counts(db, publication_id),
+    }
+
+
 class Simulator:
     """Simulated investors; every event is a contract-1.0.0 envelope."""
 
@@ -396,10 +433,7 @@ def run_lambda(spark, *, bronze: str, output: str, config: dict, mongo_uri: str 
             spark, root=output, run_id="lambda", advanced_run_id="lambda",
             settings=PublishSettings(mongo_uri=mongo_uri, database=database)))
         summary = published.pop("result")
-        report["batch_views"] = {**published, "datasets": summary["datasets"], "views": summary["views"],
-                                 "collections": {name: db[name].count_documents({}) for name in (
-                                     "asset_time_series_summary", "user_activity_windows",
-                                     "portfolio_risk_views", "investor_behavior_segments", "lambda_state")}}
+        report["batch_views"] = _batch_view_report(published, summary, db)
     return report
 
 

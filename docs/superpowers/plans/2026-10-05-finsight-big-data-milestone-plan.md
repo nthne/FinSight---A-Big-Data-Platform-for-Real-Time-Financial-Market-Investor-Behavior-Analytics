@@ -368,7 +368,7 @@ The team should finish and submit as soon as all Week 5 criteria pass; Week 6 is
 - Consumes: Streaming aggregates from Task 6.
 - Produces: Separate batch and speed collections keyed by deterministic event/window/asset or user/window identifiers, plus a reconciled serving view with freshness and run metadata.
 
-  Done by Person C: `serving/` (idempotent and guarded upserts, schema/indexes, Lambda cutoff) and `spark/jobs/serving/batch_views.py`, which publishes Person B's batch run into the same views and then the cutoff. Evidence: `docs/evidence/recovery-test.md`, `spark/tests/test_batch_views.py`. The Kubernetes pod-deletion measurement stays with Task 10 step 5.
+  Done by Person C: `serving/` (idempotent and guarded upserts, schema/indexes, Lambda cutoff) and `spark/jobs/serving/batch_views.py`, which publishes Person B's batch run into versioned collections and atomically activates the publication manifest and its cutoffs. The legacy shared-view publisher remains a compatibility path. Evidence: `docs/evidence/recovery-test.md`, `spark/tests/test_batch_views.py`, and `docs/evidence/lambda-batch-and-spark-on-k8s.md`. The Kubernetes pod-deletion measurement stays with Task 10 step 5.
 
 - [x] **Step 1: Create MongoDB indexes**
 

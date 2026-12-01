@@ -7,10 +7,11 @@ and fail when a setting that Spark only checks at run time is inconsistent.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 import yaml
@@ -72,7 +73,7 @@ def test_executor_template_is_mounted_where_spark_looks_for_it(name):
     pod = spark_drivers()[name]
     container = pod["containers"][0]
     _, conf = submit_conf(container)
-    template_path = Path(conf["spark.kubernetes.executor.podTemplateFile"])
+    template_path = PurePosixPath(conf["spark.kubernetes.executor.podTemplateFile"])
     mount = next(m for m in container["volumeMounts"] if m["mountPath"] == str(template_path.parent))
     volume = next(v for v in pod["volumes"] if v["name"] == mount["name"])
     config_map = load("spark-rbac.yaml")[("ConfigMap", volume["configMap"]["name"])]
@@ -123,6 +124,61 @@ def test_batch_uses_dynamic_allocation_and_runs_the_three_steps_in_order():
         assert (ROOT / (module.replace(".", "/") + ".py")).is_file(), module
 
 
+def _run_batch_script_with_advanced_status(advanced_status: int) -> subprocess.CompletedProcess:
+    bash = shutil.which("sh") or shutil.which("bash")
+    if bash is None:
+        git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+        bash = str(git_bash) if git_bash.is_file() else None
+    if bash is None:
+        pytest.skip("A POSIX-compatible shell is required to exercise run-batch.sh")
+
+    config = load("batch.yaml")[("ConfigMap", "finsight-batch-config")]
+    script = config["data"]["run-batch.sh"]
+    mock_python = """\
+python() {
+  printf 'PYTHON_CALL:%s|%s\\n' "$2" "$*"
+  if [ "$2" = "spark.jobs.analytics.advanced_batch" ]; then
+    return "$ADVANCED_EXIT_STATUS"
+  fi
+  return 0
+}
+"""
+    environment = {
+        **os.environ,
+        "ADVANCED_EXIT_STATUS": str(advanced_status),
+        "BRONZE_ROOT": "s3a://test/bronze",
+        "BATCH_ROOT": "s3a://test/batch",
+    }
+    return subprocess.run(
+        [bash, "-c", mock_python + script],
+        capture_output=True,
+        check=False,
+        env=environment,
+        text=True,
+    )
+
+
+def test_batch_script_continues_when_advanced_analytics_reports_insufficient_data():
+    result = _run_batch_script_with_advanced_status(42)
+
+    assert result.returncode == 0, result.stderr
+    calls = re.findall(r"^PYTHON_CALL:.*$", result.stdout, flags=re.MULTILINE)
+    assert len(calls) == 3
+    assert "spark.jobs.serving.batch_views" in calls[-1]
+    assert "--advanced-run-id" not in calls[-1]
+    assert "advanced analytics skipped" in result.stdout
+
+
+def test_batch_script_stops_after_unexpected_advanced_analytics_failure():
+    result = _run_batch_script_with_advanced_status(17)
+
+    assert result.returncode == 17
+    calls = re.findall(r"^PYTHON_CALL:.*$", result.stdout, flags=re.MULTILINE)
+    assert len(calls) == 2
+    assert "spark.jobs.serving.batch_views" not in result.stdout
+    assert "advanced analytics failed with exit code 17" in result.stderr
+
+
 def test_batch_and_speed_layer_know_the_same_assets():
     batch = json.loads(load("batch.yaml")[("ConfigMap", "finsight-batch-config")]["data"]["batch-config.json"])
     platform = load("configmap.yaml")[("ConfigMap", "finsight-platform-config")]["data"]
@@ -151,7 +207,8 @@ def test_batch_metrics_are_exported_charted_and_alerted():
                    "finsight_batch_rows", "finsight_lambda_batch_cutoff_timestamp_seconds"):
         assert metric in exporter and metric in expressions, metric
     assert "finsight_batch_last_success_timestamp_seconds" in rules
+    assert "or absent(finsight_batch_last_success_timestamp_seconds)" in rules
     assert len({p["id"] for p in dashboard["panels"]}) == len(dashboard["panels"])
-    # batch_views.py records the run counters the exporter reads.
+    # The atomically active publication manifest is the success/cutoff source.
     views = (ROOT / "spark" / "jobs" / "serving" / "batch_views.py").read_text(encoding="utf-8")
-    assert 'kind="batch_run"' in views
+    assert '"cutoffs": cutoffs' in views and '"publication_totals": _metric_values(summary)' in views
