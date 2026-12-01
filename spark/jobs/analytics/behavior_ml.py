@@ -25,6 +25,10 @@ FEATURE_COLUMNS = (
 )
 
 
+class InsufficientFeatureDataError(ValueError):
+    """Raised when there are too few distinct rows to train the segment model."""
+
+
 @dataclass(frozen=True)
 class SegmentationResult:
     assignments: DataFrame
@@ -127,7 +131,9 @@ def train_investor_segments(
     row_count = cleaned.count()
     distinct_count = cleaned.select(*FEATURE_COLUMNS).distinct().count()
     if row_count < 2 or distinct_count < 2:
-        raise ValueError("At least two rows with distinct feature vectors are required")
+        raise InsufficientFeatureDataError(
+            "At least two rows with distinct feature vectors are required"
+        )
     clusters = min(max_clusters, distinct_count)
     scaler = StandardScaler(
         inputCol="raw_features",

@@ -4,15 +4,20 @@ import { MongoClient, type Db } from "mongodb";
 
 let client: Promise<MongoClient> | undefined;
 
+export function createAnalyticsMongoClient(uri: string): MongoClient {
+  return new MongoClient(uri, {
+    appName: "finsight-analytics-api",
+    readPreference: "primary",
+    serverSelectionTimeoutMS: 3000,
+    maxPoolSize: 10,
+  });
+}
+
 export async function analyticsDatabase(): Promise<Db> {
   const uri = process.env.MONGO_URI;
   if (!uri) throw new Error("MONGO_URI is not configured");
   // One pooled client per server process; a failed connect is retried on the next request.
-  client ??= new MongoClient(uri, {
-    appName: "finsight-analytics-api",
-    serverSelectionTimeoutMS: 3000,
-    maxPoolSize: 10,
-  })
+  client ??= createAnalyticsMongoClient(uri)
     .connect()
     .catch((error) => {
       client = undefined;

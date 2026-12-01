@@ -11,7 +11,14 @@ export interface AnalyticsFreshness {
 
 export interface AnalyticsMeta {
   generated_at: string;
-  source: { collection: string; dataset?: string; layers?: string[]; batch_cutoff?: string | null };
+  source: {
+    collection: string;
+    dataset?: string;
+    layers?: string[];
+    batch_cutoff?: string | null;
+    batch_collection?: string;
+    publication_id?: string;
+  };
   freshness: AnalyticsFreshness | null;
   disclaimer: string;
 }

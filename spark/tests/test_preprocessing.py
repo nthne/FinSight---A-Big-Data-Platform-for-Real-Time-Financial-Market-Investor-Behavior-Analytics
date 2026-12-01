@@ -98,8 +98,12 @@ def test_gold_market_metrics_ignore_flagged_outliers(spark):
 def test_policy_comes_from_the_batch_config():
     policy = OutlierPolicy.from_config({"outlier_window_rows": 10, "outlier_threshold": 3})
     assert (policy.window_rows, policy.threshold, policy.min_history) == (10, 3.0, 5)
+    assert OutlierPolicy.from_config({"outlier_centered": True}).centered is True
+    assert OutlierPolicy.from_config({"outlier_centered": False}).centered is False
     with pytest.raises(ValueError):
         OutlierPolicy.from_config({"outlier_window_rows": "ten"})
+    with pytest.raises(ValueError, match="outlier_centered must be a boolean"):
+        OutlierPolicy.from_config({"outlier_centered": "false"})
     with pytest.raises(ValueError):
         OutlierPolicy(window_rows=4, min_history=5)
 

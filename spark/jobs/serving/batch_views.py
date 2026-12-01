@@ -10,13 +10,12 @@ finished run of ``spark.jobs.batch.market_batch`` (and, optionally,
    layer** (``aggregate_market_windows`` / ``aggregate_activity_windows``), so
    the two layers only differ in completeness: Silver also holds the events
    that arrived too late for the speed layer's watermark;
-3. upserts them with ``layer="batch"`` and deterministic ``_id`` values, so a
-   re-run rewrites the same documents;
-4. writes ``portfolio_risk_views`` and ``investor_behavior_segments`` (one
-   document per user and run; the API serves the newest ``computed_at``);
-5. only then publishes the batch cutoff per dataset in ``lambda_state``. The
-   cutoff is the commit marker: readers take batch windows ending at or
-   before it and speed windows after it (``serving/lambda_reconciliation.py``).
+3. writes each output into a publication-specific collection with a unique
+   acquisition token, so incomplete runs remain invisible;
+4. takes a renewable, fenced MongoDB lease, refusing runs older than the
+   active publication;
+5. verifies every versioned write, then atomically switches the active
+   publication manifest. Readers use that one manifest for every dataset.
 
 Windows ending after the cutoff are not written: the newest window may still
 receive events, so the speed layer keeps serving it.
@@ -37,20 +36,24 @@ import datetime as dt
 import json
 import logging
 import os
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
-from serving.lambda_reconciliation import BATCH, dataset_id, publish_batch_cutoff
+from serving.batch_publication import BatchPublicationLease, run_publication_stages
+from serving.lambda_reconciliation import BATCH, dataset_id
 from serving.mongo_sink import (
-    ASSET_TIME_SERIES,
-    LAMBDA_STATE,
-    USER_ACTIVITY,
+    BATCH_ASSET_TIME_SERIES,
+    BATCH_PORTFOLIO_RISK,
+    BATCH_PUBLICATION_STATE,
+    BATCH_SEGMENTS,
+    BATCH_USER_ACTIVITY,
     MongoUpsertWriter,
     SinkResult,
     SinkSettings,
-    record_batch_metrics,
     shared_client,
 )
 from spark.jobs.streaming.behavior_stream import aggregate_activity_windows
@@ -162,7 +165,9 @@ def complete_windows(windows: DataFrame, cutoff: dt.datetime | None) -> DataFram
     return windows.filter(F.col("window_end") <= F.lit(cutoff))
 
 
-def portfolio_risk_documents(risk: DataFrame, features: DataFrame | None, run_id: str) -> DataFrame:
+def portfolio_risk_documents(
+    risk: DataFrame, features: DataFrame | None, publication_id: str
+) -> DataFrame:
     """Newest snapshot metrics per user plus run-level risk features."""
     newest = Window.partitionBy("user_id").orderBy(F.desc("event_time"), F.desc("event_id"))
     history = Window.partitionBy("user_id")
@@ -174,7 +179,7 @@ def portfolio_risk_documents(risk: DataFrame, features: DataFrame | None, run_id
         .filter(F.col("_rank") == 1)
     )
     docs = latest.select(
-        F.concat_ws("|", F.col("user_id"), F.lit(run_id)).alias("_id"),
+        F.concat_ws("|", F.col("user_id"), F.lit(publication_id)).alias("_id"),
         "user_id",
         "total_value",
         "cash_balance",
@@ -200,12 +205,14 @@ def portfolio_risk_documents(risk: DataFrame, features: DataFrame | None, run_id
     return docs
 
 
-def segment_documents(assignments: DataFrame, run_id: str, feature_columns: list[str]) -> DataFrame:
+def segment_documents(
+    assignments: DataFrame, run_id: str, feature_columns: list[str], publication_id: str
+) -> DataFrame:
     """One document per user: KMeans cluster, label and the features it was trained on."""
     present = [c for c in feature_columns if c in assignments.columns]
     extra = [c for c in ("educational_signal",) if c in assignments.columns]
     return assignments.select(
-        F.concat_ws("|", F.col("user_id"), F.lit(run_id)).alias("_id"),
+        F.concat_ws("|", F.col("user_id"), F.lit(publication_id)).alias("_id"),
         "user_id",
         F.col("cluster").cast("int").alias("segment_id"),
         "segment_label",
@@ -215,7 +222,13 @@ def segment_documents(assignments: DataFrame, run_id: str, feature_columns: list
     )
 
 
-def _writer(settings: PublishSettings, collection: str, run_id: str, layer: str | None) -> MongoUpsertWriter:
+def _writer(
+    settings: PublishSettings,
+    collection: str,
+    run_id: str,
+    layer: str | None,
+    publication_id: str,
+) -> MongoUpsertWriter:
     return MongoUpsertWriter(
         SinkSettings(
             mongo_uri=settings.mongo_uri,
@@ -224,17 +237,81 @@ def _writer(settings: PublishSettings, collection: str, run_id: str, layer: str 
             query_name=QUERY_NAME,
             run_id=run_id,
             layer=layer,
+            extra_meta={"publication_id": publication_id},
         ),
         mode=settings.sink_mode,
     )
 
 
+def _versioned_windows(windows: DataFrame, publication_id: str) -> DataFrame:
+    return windows.withColumn(
+        "_id",
+        F.concat_ws("|", F.lit(BATCH), F.lit(publication_id), F.col("series_key")),
+    )
+
+
+def _write_versioned(
+    settings: PublishSettings,
+    collection_name: str,
+    run_id: str,
+    layer: str | None,
+    publication_id: str,
+    docs: DataFrame,
+    computed_at: dt.datetime,
+) -> SinkResult:
+    writer = _writer(settings, collection_name, run_id, layer, publication_id)
+    result = writer.write(docs, 0, computed_at)
+    if result.stale_skipped or result.matched + result.upserted != result.rows:
+        raise RuntimeError(
+            f"Batch publication {publication_id!r} did not write every document to {collection_name}"
+        )
+    collection = shared_client(settings.mongo_uri)[settings.database][collection_name]
+    actual_rows = collection.count_documents({"publication_id": publication_id})
+    if actual_rows != result.rows:
+        raise RuntimeError(
+            f"Batch publication {publication_id!r} expected {result.rows} documents in "
+            f"{collection_name}, found {actual_rows}"
+        )
+    return result
+
+
 def _computed_at(metadata: dict) -> dt.datetime:
-    """The batch run's completion time, so a re-publish writes identical documents."""
+    """The batch run's completion time, retained as publication metadata."""
     value = metadata.get("completed_at")
     if not value:
         return dt.datetime.now(dt.UTC)
     return dt.datetime.fromisoformat(value).astimezone(dt.UTC)
+
+
+def _run_started_at(metadata: dict, computed_at: dt.datetime) -> dt.datetime:
+    value = metadata.get("started_at")
+    if not value:
+        return computed_at
+    started_at = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if started_at.tzinfo is None:
+        raise ValueError("batch run started_at must include a UTC offset")
+    return started_at.astimezone(dt.UTC)
+
+
+@contextmanager
+def _batch_publish_lock(
+    settings: PublishSettings,
+    run_id: str,
+    started_at: dt.datetime,
+    *,
+    start_heartbeat: bool = True,
+) -> Generator[BatchPublicationLease, None, None]:
+    collection = shared_client(settings.mongo_uri)[settings.database][BATCH_PUBLICATION_STATE]
+    lease = BatchPublicationLease(
+        collection,
+        run_id=run_id,
+        started_at=started_at,
+        start_heartbeat=start_heartbeat,
+    ).acquire()
+    try:
+        yield lease
+    finally:
+        lease.release()
 
 
 def publish_run(
@@ -245,82 +322,151 @@ def publish_run(
     settings: PublishSettings,
     advanced_run_id: str | None = None,
 ) -> dict:
-    """Write every serving view of one batch run, then publish the cutoffs."""
+    """Serialize and publish one batch run into the serving collections."""
     metadata = read_run_metadata(spark, root, run_id)
     computed_at = _computed_at(metadata)
+    started_at = _run_started_at(metadata, computed_at)
+    with _batch_publish_lock(settings, run_id, started_at) as lease:
+        return _publish_run_locked(
+            spark,
+            root=root,
+            run_id=run_id,
+            settings=settings,
+            advanced_run_id=advanced_run_id,
+            metadata=metadata,
+            computed_at=computed_at,
+            publication_id=lease.token,
+            lease=lease,
+        )
+
+
+def _publish_run_locked(
+    spark: SparkSession,
+    *,
+    root: str,
+    run_id: str,
+    settings: PublishSettings,
+    advanced_run_id: str | None,
+    metadata: dict,
+    computed_at: dt.datetime,
+    publication_id: str,
+    lease: BatchPublicationLease,
+) -> dict:
+    """Write one invisible version, verify it, then atomically activate it."""
     silver = spark.read.parquet(metadata["silver_path"]).persist()
-    summary: dict = {"run_id": run_id, "computed_at": computed_at.isoformat(), "datasets": {}, "views": {}}
-    cutoffs: dict[str, dt.datetime] = {}
+    summary: dict = {
+        "run_id": run_id,
+        "publication_id": publication_id,
+        "computed_at": computed_at.isoformat(),
+        "datasets": {},
+        "views": {},
+    }
+    cutoffs: dict[str, dt.datetime | None] = {}
     try:
         newest = {
             "market": market_quotes(silver).agg(F.max("event_time")).first()[0],
             "user_activity": behavior_rows(silver).agg(F.max("event_time")).first()[0],
         }
-        plans = [("market", spec, ASSET_TIME_SERIES, market_batch_windows(silver, spec)) for spec in MARKET_SPECS]
+        plans = [
+            ("market", spec, BATCH_ASSET_TIME_SERIES, market_batch_windows(silver, spec))
+            for spec in MARKET_SPECS
+        ]
         plans += [
-            ("user_activity", spec, USER_ACTIVITY, activity_batch_windows(silver, spec, settings.overtrading_threshold))
+            (
+                "user_activity",
+                spec,
+                BATCH_USER_ACTIVITY,
+                activity_batch_windows(silver, spec, settings.overtrading_threshold),
+            )
             for spec in ACTIVITY_SPECS
         ]
+        stages: list[tuple[str, Callable[[], None]]] = []
         for kind, spec, collection, windows in plans:
             dataset = dataset_id(kind, spec.label)
             cutoff = batch_cutoff(newest[kind], spec, settings.settle)
-            result = _writer(settings, collection, run_id, BATCH).write(
-                complete_windows(windows, cutoff), 0, computed_at
-            )
-            summary["datasets"][dataset] = {"cutoff": cutoff.isoformat() if cutoff else None, **result.as_dict()}
-            if cutoff is not None:
-                cutoffs[dataset] = cutoff
+            cutoffs[dataset] = cutoff
+
+            def write_dataset(
+                dataset=dataset,
+                collection=collection,
+                windows=windows,
+                cutoff=cutoff,
+            ) -> None:
+                docs = _versioned_windows(complete_windows(windows, cutoff), publication_id)
+                result = _write_versioned(
+                    settings,
+                    collection,
+                    run_id,
+                    BATCH,
+                    publication_id,
+                    docs,
+                    computed_at,
+                )
+                summary["datasets"][dataset] = {
+                    "cutoff": cutoff.isoformat() if cutoff else None,
+                    **result.as_dict(),
+                }
+
+            stages.append((f"dataset {dataset}", write_dataset))
 
         outputs = metadata.get("output_paths", {})
-        if "portfolio_risk" in outputs:
-            risk = spark.read.parquet(outputs["portfolio_risk"])
-            features = (
-                spark.read.parquet(outputs["portfolio_behavior_features"])
-                if "portfolio_behavior_features" in outputs
-                else None
-            )
-            docs = portfolio_risk_documents(risk, features, run_id)
-            summary["views"][PORTFOLIO_RISK] = _writer(settings, PORTFOLIO_RISK, run_id, None).write(
-                docs, 0, computed_at
+        if "portfolio_risk" not in outputs:
+            raise ValueError("batch run metadata is missing the required portfolio_risk output")
+        risk = spark.read.parquet(outputs["portfolio_risk"])
+        features = (
+            spark.read.parquet(outputs["portfolio_behavior_features"])
+            if "portfolio_behavior_features" in outputs
+            else None
+        )
+        docs = portfolio_risk_documents(risk, features, publication_id)
+
+        def write_risk() -> None:
+            summary["views"][PORTFOLIO_RISK] = _write_versioned(
+                settings,
+                BATCH_PORTFOLIO_RISK,
+                run_id,
+                None,
+                publication_id,
+                docs,
+                computed_at,
             ).as_dict()
+
+        stages.append((PORTFOLIO_RISK, write_risk))
         if advanced_run_id:
             advanced = read_run_metadata(spark, root, f"advanced-{advanced_run_id}")
             assignments = spark.read.parquet(advanced["outputs"]["assignments"])
             feature_columns = advanced["segment_metrics"]["feature_columns"]
-            docs = segment_documents(assignments, advanced_run_id, feature_columns)
-            summary["views"][SEGMENTS] = _writer(settings, SEGMENTS, advanced_run_id, None).write(
-                docs, 0, computed_at
-            ).as_dict()
+            docs = segment_documents(assignments, advanced_run_id, feature_columns, publication_id)
 
-        # Commit marker last: a crash before this line leaves the previous cutoff in force.
-        state = shared_client(settings.mongo_uri)[settings.database][LAMBDA_STATE]
-        for dataset, cutoff in cutoffs.items():
-            summary["datasets"][dataset]["published"] = publish_batch_cutoff(state, dataset, cutoff, run_id)
-        metrics = shared_client(settings.mongo_uri)[settings.database]["pipeline_quality_metrics"]
-        # Person B's run counters, exported to Prometheus by src/lib/platform-metrics.server.ts.
-        record_batch_metrics(
-            metrics,
-            kind="batch_run",
-            query_name="market_batch",
-            run_id=run_id,
-            batch_id=0,
-            values={
+            def write_segments() -> None:
+                summary["views"][SEGMENTS] = _write_versioned(
+                    settings,
+                    BATCH_SEGMENTS,
+                    advanced_run_id,
+                    None,
+                    publication_id,
+                    docs,
+                    computed_at,
+                ).as_dict()
+
+            stages.append((SEGMENTS, write_segments))
+
+        def manifest() -> dict:
+            return {
+                "cutoffs": cutoffs,
                 "completed_at": computed_at,
                 "duration_seconds": metadata.get("duration_seconds"),
                 "input_rows": metadata.get("input_rows"),
                 "silver_rows": metadata.get("silver_rows"),
                 "rejected_rows": metadata.get("rejected_rows"),
                 "price_outlier_rows": metadata.get("price_outlier_rows"),
-            },
-        )
-        record_batch_metrics(
-            metrics,
-            kind="batch_publish",
-            query_name=QUERY_NAME,
-            run_id=run_id,
-            batch_id=0,
-            values=_metric_values(summary),
-        )
+                "publication_totals": _metric_values(summary),
+                "datasets": summary["datasets"],
+                "views": sorted(summary["views"]),
+            }
+
+        run_publication_stages(lease, stages, manifest)
+        summary["published"] = True
         return summary
     finally:
         silver.unpersist()
@@ -330,11 +476,18 @@ def _metric_values(summary: dict) -> dict:
     total = SinkResult()
     for entry in list(summary["datasets"].values()) + list(summary["views"].values()):
         total = total + SinkResult(
-            entry.get("rows", 0), entry.get("matched", 0), entry.get("modified", 0),
-            entry.get("upserted", 0), entry.get("stale_skipped", 0),
+            entry.get("rows", 0),
+            entry.get("matched", 0),
+            entry.get("modified", 0),
+            entry.get("upserted", 0),
+            entry.get("stale_skipped", 0),
         )
-    return {"documents": total.rows, "upserted": total.upserted, "modified": total.modified,
-            "cutoffs": {k: v["cutoff"] for k, v in summary["datasets"].items()}}
+    return {
+        "documents": total.rows,
+        "upserted": total.upserted,
+        "modified": total.modified,
+        "cutoffs": {key: value["cutoff"] for key, value in summary["datasets"].items()},
+    }
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -345,6 +498,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--settle-minutes", type=int, default=10)
     parser.add_argument("--sink-mode", choices=("executor", "driver"), default=os.environ.get("SINK_MODE", "executor"))
     args = parser.parse_args(argv)
+    if args.settle_minutes < 0:
+        parser.error("--settle-minutes must be non-negative")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = PublishSettings(
         mongo_uri=os.environ.get("MONGO_URI", "mongodb://mongodb:27017"),

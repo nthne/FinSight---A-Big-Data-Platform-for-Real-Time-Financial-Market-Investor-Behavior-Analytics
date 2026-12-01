@@ -1,7 +1,7 @@
 # Evidence: Batch Serving Views and Spark on Kubernetes
 
 **Owner:** Person C (batch views, speed-layer workload) with Person B's batch jobs ·
-**Status:** implemented and tested locally (2026-11-23); not yet applied to a cluster.
+**Status:** the versioned publication changes are implemented locally. Unit tests cover the fencing and visibility rules; real MongoDB tests were skipped because `FINSIGHT_TEST_MONGO_URI` was not set. Not applied to a cluster.
 
 ## 1. Batch half of the Lambda architecture
 
@@ -11,38 +11,31 @@ speed-layer windows and `/me/risk`, `/me/segment` were empty.
 
 | Output | Source | Key |
 |---|---|---|
-| `asset_time_series_summary`, granularity `1m`, `1d`, `layer=batch` | Silver quotes without flagged outliers | `batch\|mkt\|<SYMBOL>\|<g>\|<window_start>` |
-| `user_activity_windows`, `5m`, `1d`, `layer=batch` | Silver trades and actions | `batch\|usr\|<user>\|<g>\|<window_start>` |
-| `portfolio_risk_views` | Gold `portfolio_risk` + `portfolio_behavior_features` | `<user>\|<run_id>` |
-| `investor_behavior_segments` | `advanced_batch` KMeans assignments | `<user>\|<run_id>` |
-| `lambda_state` cutoff per dataset | written **last** (commit marker) | `market:1m`, `user_activity:5m`, ... |
+| `batch_asset_time_series`, granularity `1m`, `1d` | Silver quotes without flagged outliers | `batch\|<publication_id>\|<series_key>` |
+| `batch_user_activity`, `5m`, `1d` | Silver trades and actions | `batch\|<publication_id>\|<series_key>` |
+| `batch_portfolio_risk_views` | Gold `portfolio_risk` + `portfolio_behavior_features` | `<user>\|<publication_id>` |
+| `batch_investor_behavior_segments` | `advanced_batch` KMeans assignments | `<user>\|<publication_id>` |
+| `batch_publication_state.control.active_publication` | per-dataset cutoffs and all output-version metadata | atomically switched manifest |
 
 - The windows are computed by the **same functions as the speed layer**
   (`aggregate_market_windows`, `aggregate_activity_windows`, extracted from
   `market_stream.py` / `behavior_stream.py`), so batch and speed only differ in completeness.
 - Cutoff = newest event − 10 min settle time, floored to the window size; windows ending
   later are not written and stay with the speed layer.
-- `computed_at` is the batch run's completion time, so re-publishing writes identical documents.
+- Each publication attempt uses a new token and writes to isolated collections. A failed or expired publisher can leave private documents behind, but cannot make them visible to API readers.
+- The five-minute lease is renewed every minute while the publisher is alive. Its random token and monotonically increasing fencing counter are checked in the same atomic MongoDB document update that switches the active manifest. Renewal improves liveness; the token and versioned writes provide stale-writer protection.
 
-Tests (`spark/tests/test_batch_views.py`, MongoDB 8.0, Bronze partitioned like
-`bronze_writer.py`): 4 passed.
+The current fake-based lock suite has 12 tests; the focused API reader test passes 1 and the platform-metrics tests pass 3. Two tests that use real MongoDB are present but skipped when `FINSIGHT_TEST_MONGO_URI` is unset. The Spark/MongoDB publication tests are skipped on Windows because local Hadoop writes require `winutils.exe`; the updated publication path has not yet been rerun against MongoDB in this environment.
 
 | Check | Observed |
 |---|---|
 | Late quote (10:00:50, ingested 10:40) | in the batch window: close 99.0, quote_count 3, volume = last reported 1300 |
 | Cutoff for newest event 10:30 | `market:1m` and `user_activity:5m` = 10:20; window 10:30 not written |
-| Publish the same run twice | second run `upserted = 0`, `modified = 0`; same document count |
-| Served series with a stale speed window | `[batch 99.0, batch 101.0, speed 110.0]`: batch replaces the speed close 102.0 before the cutoff, speed serves after it |
+| Failed partial publication | prior active manifest remains unchanged; uncommitted version is filtered out by publication ID |
+| Concurrent acquisition | one holder wins in fake-backed concurrency test; real MongoDB concurrency test is available but was not run |
+| Older/stale publisher | old token cannot release, renew, or switch the active manifest after takeover |
 
-On the ~1.1 million event dataset (`advanced-analytics.md`, export of 2026-11-30) one publish
-took 85.9 s and wrote 453,350 `market:1m`, 8,531 `market:1d`, 457,933 `user_activity:5m` and
-104,961 `user_activity:1d` windows, 400 risk and 400 segment documents; cutoffs `market:1m` =
-2026-11-30T02:18Z, `user_activity:5m` = 02:15Z, both daily datasets = 2026-11-30T00:00Z.
-The run counters are stored as `kind = batch_run` and exported by `/api/metrics` as
-`finsight_batch_last_success_timestamp_seconds`, `finsight_batch_duration_seconds`,
-`finsight_batch_rows{stage}` and `finsight_lambda_batch_cutoff_timestamp_seconds{dataset}`
-(Grafana panels 17-20, alert `FinSightBatchLayerStale` after 26 h; tests in
-`tests/platform/platform_metrics.test.ts`).
+The prior, non-versioned publisher benchmark on the ~1.1 million event dataset (`advanced-analytics.md`, export of 2026-11-30) took 85.9 s and wrote 453,350 `market:1m`, 8,531 `market:1d`, 457,933 `user_activity:5m` and 104,961 `user_activity:1d` windows, 400 risk and 400 segment documents. This is historical Spark/output evidence, not a performance or live-integration measurement of the new versioned publisher. The active manifest now supplies published success/cutoff values to `/api/metrics`.
 
 Defect found by the test: PySpark returns naive local-time datetimes; the first version
 treated them as UTC and published a cutoff 7 hours late on a UTC+7 machine (it would have
@@ -81,5 +74,6 @@ Running `market_batch` on real prices plus simulated investors (`spark-optimizat
 
 ## Not done yet
 
+- Apply the additive Mongo schema, deploy the API reader before the new publisher, pause legacy publishers during cutover, and verify a complete publication on real MongoDB.
 - Apply on a cluster: executor pods per node, Spark UI Executors tab, batch CronJob run.
 - Pod-deletion recovery time of the speed layer on Kubernetes (Task 10 step 5).

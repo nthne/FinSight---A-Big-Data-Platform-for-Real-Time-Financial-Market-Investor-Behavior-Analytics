@@ -36,6 +36,11 @@ USER_SESSIONS = "user_sessions"
 PIPELINE_METRICS = "pipeline_quality_metrics"
 LAMBDA_STATE = "lambda_state"
 STREAM_STATE = "stream_state"
+BATCH_PUBLICATION_STATE = "batch_publication_state"
+BATCH_ASSET_TIME_SERIES = "batch_asset_time_series"
+BATCH_USER_ACTIVITY = "batch_user_activity"
+BATCH_PORTFOLIO_RISK = "batch_portfolio_risk_views"
+BATCH_SEGMENTS = "batch_investor_behavior_segments"
 
 
 @dataclass

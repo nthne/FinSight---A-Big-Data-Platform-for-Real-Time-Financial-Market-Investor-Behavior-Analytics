@@ -1,0 +1,64 @@
+name: Batch publication MongoDB integration
+
+on:
+  pull_request:
+    paths:
+      - "serving/**"
+      - "spark/jobs/batch/experiments.py"
+      - "spark/jobs/serving/**"
+      - "spark/tests/test_batch_publish_lock.py"
+      - "spark/tests/test_batch_views.py"
+      - "spark/tests/test_experiments.py"
+      - "src/lib/analytics.server.ts"
+      - "src/lib/batch-publication.ts"
+      - "src/lib/mongo.server.ts"
+      - "tests/integration/test_analytics_api.py"
+      - "tests/platform/mongo_connection.test.ts"
+      - ".github/workflows/batch-publication-mongo.yml"
+  workflow_dispatch:
+
+jobs:
+  publication-integration:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8.0.34
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FINSIGHT_TEST_MONGO_URI: mongodb://127.0.0.1:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python test dependencies
+        run: python -m pip install -e ".[test]"
+      - name: Install API integration dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run publisher and fencing integration tests
+        run: >-
+          python -m pytest -q
+          spark/tests/test_batch_publish_lock.py
+          spark/tests/test_batch_views.py
+          spark/tests/test_experiments.py
+          serving/tests/test_lambda_reconciliation.py
+      - name: Run Mongo-backed API publication visibility test
+        run: >-
+          python -m pytest -q
+          tests/integration/test_analytics_api.py::test_active_publication_hides_legacy_and_incomplete_versions
+      - name: Test analytics primary-read policy
+        run: node --experimental-strip-types --test tests/platform/mongo_connection.test.ts

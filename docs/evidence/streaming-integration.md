@@ -1,6 +1,6 @@
 # Evidence: Speed Layer on Kafka, MinIO and MongoDB (Person C)
 
-**Owner:** Person C · **Status:** passing on the local Docker integration profile (2026-10-19). Kubernetes workload manifest and pod-kill test are still open.
+**Owner:** Person C · **Status:** passing on the local Docker integration profile (2026-10-19). Kubernetes workload manifests are present; cluster rollout and pod-deletion recovery are still unverified.
 These are correctness results from a single-node local run, not throughput or latency measurements.
 
 ## Environment
@@ -59,6 +59,6 @@ So restart plus duplicate replay left the serving view unchanged: checkpointed o
 
 ## Not covered yet
 
-- Kubernetes Deployment for the speed layer and the pod-deletion restart test (Task 10 step 5).
+- Cluster deployment of the speed-layer manifest and the pod-deletion restart test (Task 10 step 5).
 - Kafka broker restart while the stream runs, and `failOnDataLoss` after retention removes offsets.
 - Event rates, end-to-end latency and state size at 1 million events (Task 11).

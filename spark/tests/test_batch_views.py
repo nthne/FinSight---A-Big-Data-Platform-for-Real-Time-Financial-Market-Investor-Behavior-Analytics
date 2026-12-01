@@ -7,7 +7,13 @@ import platform
 
 import pytest
 
-from serving.lambda_reconciliation import read_cutoff, reconcile, serving_filter
+from serving.lambda_reconciliation import reconcile
+from serving.mongo_sink import (
+    BATCH_ASSET_TIME_SERIES,
+    BATCH_PORTFOLIO_RISK,
+    BATCH_PUBLICATION_STATE,
+    BATCH_USER_ACTIVITY,
+)
 from spark.jobs.batch.market_batch import run_batch
 from spark.jobs.serving.batch_views import (
     MARKET_1D,
@@ -77,31 +83,44 @@ def test_publish_writes_views_then_cutoffs_and_is_idempotent(spark, batch_run, m
     first = publish_run(spark, root=batch_run, run_id="views-test", settings=settings)
 
     cutoff = dt.datetime(2026, 10, 5, 10, 20, tzinfo=UTC)
-    assert read_cutoff(mongo_db.lambda_state, "market:1m") == cutoff
-    assert read_cutoff(mongo_db.lambda_state, "user_activity:5m") == cutoff
-    market = list(mongo_db.asset_time_series_summary.find({"layer": "batch", "granularity": "1m"}))
+    active = mongo_db[BATCH_PUBLICATION_STATE].find_one({"_id": "control"})["active_publication"]
+    assert active["cutoffs"]["market:1m"] == cutoff
+    assert active["cutoffs"]["user_activity:5m"] == cutoff
+    market = list(
+        mongo_db[BATCH_ASSET_TIME_SERIES].find(
+            {"publication_id": first["publication_id"], "granularity": "1m"}
+        )
+    )
     # Windows 10:00 and 10:01 are complete; 10:30 ends after the cutoff and stays with the speed layer.
     assert sorted(d["series_key"] for d in market) == [
         "mkt|AAPL|1m|2026-10-05T10:00:00Z",
         "mkt|AAPL|1m|2026-10-05T10:01:00Z",
     ]
     assert all(d["provisional"] is False and d["run_id"] == "views-test" for d in market)
-    activity = mongo_db.user_activity_windows.find_one({"layer": "batch", "user_id": USER1, "granularity": "5m"})
+    activity = mongo_db[BATCH_USER_ACTIVITY].find_one(
+        {
+            "publication_id": first["publication_id"],
+            "user_id": USER1,
+            "granularity": "5m",
+        }
+    )
     assert (activity["trade_count"], activity["action_count"]) == (2, 1)
-    risk = {d["user_id"]: d for d in mongo_db.portfolio_risk_views.find()}
+    risk = {
+        d["user_id"]: d
+        for d in mongo_db[BATCH_PORTFOLIO_RISK].find({"publication_id": first["publication_id"]})
+    }
     assert risk[USER1]["total_value"] == 800.0
     assert risk[USER1]["maximum_drawdown"] == pytest.approx(-0.2)
     assert risk[USER1]["concentration_hhi"] == 0.5
-    assert mongo_db.pipeline_quality_metrics.find_one({"kind": "batch_publish"})["attempts"] == 1
-    run = mongo_db.pipeline_quality_metrics.find_one({"kind": "batch_run"})
-    assert (run["input_rows"], run["rejected_rows"]) == (13, 0)
-    assert run["duration_seconds"] > 0 and run["completed_at"].tzinfo is not None
+    assert (active["input_rows"], active["rejected_rows"]) == (13, 0)
+    assert active["duration_seconds"] > 0 and active["completed_at"].tzinfo is not None
+    assert active["publication_totals"]["documents"] > 0
 
     second = publish_run(spark, root=batch_run, run_id="views-test", settings=settings)
-    assert second["datasets"]["market:1m"]["modified"] == 0
-    assert second["datasets"]["market:1m"]["upserted"] == 0
+    assert second["publication_id"] != first["publication_id"]
+    assert second["datasets"]["market:1m"]["upserted"] == 2
     # 1d: the day of 2026-10-05 ends after the cutoff, so no daily window is written yet.
-    assert mongo_db.asset_time_series_summary.count_documents({}) == len(market)
+    assert mongo_db[BATCH_ASSET_TIME_SERIES].count_documents({}) == 4
     assert first["datasets"].keys() == second["datasets"].keys()
 
 
@@ -123,7 +142,27 @@ def test_served_series_takes_batch_before_the_cutoff_and_speed_after(spark, batc
     publish_run(spark, root=batch_run, run_id="views-test",
                 settings=PublishSettings(mongo_uri="unused", database=mongo_db.name, sink_mode="driver"))
 
-    cutoff = read_cutoff(mongo_db.lambda_state, "market:1m")
-    flt = serving_filter(cutoff, {"asset_symbol": "AAPL", "granularity": "1m"})
-    served = reconcile(coll.find(flt), cutoff)
+    active = mongo_db[BATCH_PUBLICATION_STATE].find_one({"_id": "control"})["active_publication"]
+    cutoff = active["cutoffs"]["market:1m"]
+    speed = list(
+        coll.find(
+            {
+                "layer": "speed",
+                "asset_symbol": "AAPL",
+                "granularity": "1m",
+                "window_end": {"$gt": cutoff},
+            }
+        )
+    )
+    batch = list(
+        mongo_db[BATCH_ASSET_TIME_SERIES].find(
+            {
+                "publication_id": active["publication_id"],
+                "asset_symbol": "AAPL",
+                "granularity": "1m",
+                "window_end": {"$lte": cutoff},
+            }
+        )
+    )
+    served = reconcile([*batch, *speed], cutoff)
     assert [(d["layer"], d["close"]) for d in served] == [("batch", 99.0), ("batch", 101.0), ("speed", 110.0)]
