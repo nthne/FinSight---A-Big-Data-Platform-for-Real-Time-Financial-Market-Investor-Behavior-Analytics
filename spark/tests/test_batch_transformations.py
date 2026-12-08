@@ -162,6 +162,42 @@ def test_batch_run_writes_idempotent_run_outputs_and_metadata(spark, tmp_path):
         "source": "pytest",
         "api_token": "[REDACTED]",
     }
-    assert set(metadata["output_paths"]) >= {"market_daily", "portfolio_risk"}
-    assert spark.read.parquet(metadata["output_paths"]["market_daily"]).count() == 3
+    assert set(metadata["output_paths"]) >= {
+        "market_daily",
+        "market_daily_filled",
+        "data_quality_daily",
+        "portfolio_risk",
+    }
+    # Three AAPL quotes on one day aggregate to a single (event_date, asset) row.
+    assert spark.read.parquet(metadata["output_paths"]["market_daily"]).count() == 1
+    assert metadata["price_outlier_rows"] == 0
+    assert metadata["preprocessing"]["max_fill_days"] == 3
+    quality = spark.read.parquet(metadata["output_paths"]["data_quality_daily"])
+    assert quality.agg(F.sum("received")).first()[0] == 10
     assert spark.read.text(f"{output_path}/_runs/deterministic-test").count() == 1
+
+
+def test_rolling_correlation_matches_corr_and_survives_flat_series(spark):
+    from pyspark.sql import Window
+
+    from spark.jobs.batch.market_batch import rolling_correlation
+
+    rows = [("A", i, float(x), float(y)) for i, (x, y) in enumerate([(1, 2), (2, 1), (4, 5), (3, 3), (5, 8)])]
+    # A flat stretch: zero variance made F.corr raise DIVIDE_BY_ZERO under ANSI mode.
+    rows += [("FLAT", i, 0.0, 7.0) for i in range(5)]
+    frame = spark.createDataFrame(rows, "s string, i int, x double, y double")
+    window = Window.partitionBy("s").orderBy("i").rowsBetween(-2, 0)
+    result = {
+        (r.s, r.i): r
+        for r in frame.withColumn("ours", rolling_correlation("x", "y", window))
+        .withColumn("expected", F.corr("x", "y").over(window))
+        .filter(F.col("s") == "A")
+        .collect()
+    }
+    for row in result.values():
+        if row.expected is None:
+            assert row.ours is None
+        else:
+            assert row.ours == pytest.approx(row.expected)
+    flat = frame.filter(F.col("s") == "FLAT").withColumn("ours", rolling_correlation("x", "y", window)).collect()
+    assert all(r.ours is None for r in flat)

@@ -1,6 +1,6 @@
 # Evidence: Streaming Semantics (Task 6)
 
-**Owner:** Person C · **Status:** functional tests pass on file-source fixtures; not yet run against Kafka.
+**Owner:** Person C · **Status:** functional tests pass on file-source fixtures; the same queries ran against Kafka on the Docker integration profile (`streaming-integration.md`).
 These are correctness results from a local single-node run. They are not throughput or latency measurements.
 
 ## Environment of the recorded run (2026-10-19)

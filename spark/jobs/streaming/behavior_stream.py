@@ -89,10 +89,19 @@ def _activity_aggs() -> list:
 
 def user_activity_windows(events: DataFrame, spec: WindowSpec, watermark: str, overtrading_threshold: int) -> DataFrame:
     deduped = events.withWatermark("event_time", watermark).dropDuplicatesWithinWatermark(["event_id"])
-    agg = deduped.groupBy(F.window("event_time", spec.duration).alias("window"), "user_id").agg(*_activity_aggs())
+    return aggregate_activity_windows(deduped, spec, layer="speed", overtrading_threshold=overtrading_threshold)
+
+
+def aggregate_activity_windows(events: DataFrame, spec: WindowSpec, *, layer: str, overtrading_threshold: int) -> DataFrame:
+    """Per-user activity windows shared by the speed layer and the batch serving views.
+
+    ``events`` has the columns produced by ``behavior_events`` (``is_trade``,
+    ``is_buy``, ``is_sell``, ``is_action``, ``notional``, ``fee``).
+    """
+    agg = events.groupBy(F.window("event_time", spec.duration).alias("window"), "user_id").agg(*_activity_aggs())
     series_key = F.concat_ws("|", F.lit("usr"), F.col("user_id"), F.lit(spec.label), ts_key("window.start"))
     return agg.select(
-        serving_id("speed", series_key).alias("_id"),
+        serving_id(layer, series_key).alias("_id"),
         series_key.alias("series_key"),
         "user_id",
         F.lit(spec.label).alias("granularity"),

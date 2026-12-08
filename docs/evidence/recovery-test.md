@@ -1,6 +1,6 @@
 # Evidence: Checkpointing, Idempotent Sink and Recovery (Task 7)
 
-**Owner:** Person C · **Status:** passing locally against MongoDB 8.0; Kubernetes pod-restart test pending (Task 10).
+**Owner:** Person C · **Status:** passing locally against MongoDB 8.0; the batch side (`spark/jobs/serving/batch_views.py`) is covered by `spark/tests/test_batch_views.py`; Kubernetes pod-restart test pending (Task 10).
 Environment and command are the same as in `streaming-semantics.md` (`37 passed in 128.53s`, 2026-10-19).
 
 ## Guarantee and its boundary

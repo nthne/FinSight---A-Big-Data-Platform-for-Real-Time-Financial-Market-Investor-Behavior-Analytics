@@ -1,3 +1,7 @@
+# Speed layer: Spark Structured Streaming on Kubernetes in client mode. This
+# Deployment's pod is the Spark driver; it asks the API server (service
+# account finsight-spark, deploy/k8s/spark-rbac.yaml) for executor pods, which
+# run the tasks and are deleted with the driver pod (owner reference).
 apiVersion: v1
 kind: Service
 metadata:
@@ -37,6 +41,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "4040"
     spec:
+      serviceAccountName: finsight-spark
       terminationGracePeriodSeconds: 60
       securityContext:
         runAsNonRoot: true
@@ -76,6 +81,42 @@ spec:
             - configMapRef:
                 name: finsight-platform-config
           env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            # Overrides the local[*] default of finsight-platform-config.
+            # Executors reach the driver on the pod IP (ports 7078/7079).
+            - name: PYSPARK_SUBMIT_ARGS
+              value: >-
+                --master k8s://https://kubernetes.default.svc:443
+                --deploy-mode client
+                --driver-memory 1g
+                --conf spark.driver.host=$(POD_IP)
+                --conf spark.driver.bindAddress=0.0.0.0
+                --conf spark.driver.port=7078
+                --conf spark.driver.blockManager.port=7079
+                --conf spark.kubernetes.namespace=finsight
+                --conf spark.kubernetes.driver.pod.name=$(POD_NAME)
+                --conf spark.kubernetes.authenticate.driver.serviceAccountName=finsight-spark
+                --conf spark.kubernetes.container.image=finsight-spark:0.1.0
+                --conf spark.kubernetes.container.image.pullPolicy=IfNotPresent
+                --conf spark.kubernetes.executor.podNamePrefix=finsight-speed
+                --conf spark.kubernetes.executor.podTemplateFile=/etc/finsight/spark/executor-template.yaml
+                --conf spark.kubernetes.executor.podTemplateContainerName=spark-executor
+                --conf spark.executor.instances=2
+                --conf spark.executor.cores=1
+                --conf spark.executor.memory=768m
+                --conf spark.kubernetes.executor.request.cores=250m
+                --conf spark.kubernetes.executor.limit.cores=1
+                --conf spark.kubernetes.executor.secretKeyRef.AWS_ACCESS_KEY_ID=finsight-platform-secrets:minio-access-key
+                --conf spark.kubernetes.executor.secretKeyRef.AWS_SECRET_ACCESS_KEY=finsight-platform-secrets:minio-secret-key
+                --conf spark.executorEnv.AWS_REGION=us-east-1
+                pyspark-shell
             - name: MONGO_URI
               valueFrom:
                 secretKeyRef:
@@ -94,6 +135,14 @@ spec:
           ports:
             - name: spark-ui
               containerPort: 4040
+            - name: driver-rpc
+              containerPort: 7078
+            - name: blockmanager
+              containerPort: 7079
+          volumeMounts:
+            - name: executor-template
+              mountPath: /etc/finsight/spark
+              readOnly: true
           readinessProbe:
             exec:
               command:
@@ -110,16 +159,20 @@ spec:
                 - kill -0 1
             initialDelaySeconds: 60
             periodSeconds: 20
+          # Driver only: the tasks run in the executor pods (2 x 768m heap + overhead).
           resources:
             requests:
               cpu: 500m
-              memory: 1536Mi
+              memory: 1280Mi
             limits:
               cpu: "2"
-              memory: 2304Mi
+              memory: 1792Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
             readOnlyRootFilesystem: false
-
+      volumes:
+        - name: executor-template
+          configMap:
+            name: finsight-spark-executor-template
