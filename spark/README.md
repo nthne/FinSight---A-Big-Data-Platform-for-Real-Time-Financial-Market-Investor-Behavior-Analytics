@@ -22,7 +22,7 @@ flowchart LR
 
 ## Runtime
 
-- Python 3.11 and Java 21 are the recorded project runtime.
+- Python 3.12 and Java 21 are the recorded project runtime.
 - PySpark 4.0.4 is pinned by the existing streaming image and development
   environment.
 - Install the shared local development dependencies with

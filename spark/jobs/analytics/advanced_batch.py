@@ -5,14 +5,19 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from urllib.parse import urlsplit
 
 from pyspark.sql import SparkSession
 
-from spark.jobs.analytics.behavior_ml import train_investor_segments
+from spark.jobs.analytics.behavior_ml import (
+    InsufficientFeatureDataError,
+    train_investor_segments,
+)
 from spark.jobs.analytics.market_graph import build_interaction_graph
 
 _RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+INSUFFICIENT_FEATURE_DATA_EXIT_CODE = 42
 
 
 def run_advanced_analytics(
@@ -75,7 +80,7 @@ def run_advanced_analytics(
     return metadata
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--features", required=True, help="Gold portfolio_behavior_features Parquet")
     parser.add_argument("--silver", required=True, help="Normalized Silver Parquet path")
@@ -96,19 +101,24 @@ def main() -> None:
         .getOrCreate()
     )
     try:
-        result = run_advanced_analytics(
-            spark,
-            feature_path=args.features,
-            silver_path=args.silver,
-            output_root=args.output,
-            run_id=args.run_id,
-            max_clusters=args.max_clusters,
-            graph_iterations=args.graph_iterations,
-        )
+        try:
+            result = run_advanced_analytics(
+                spark,
+                feature_path=args.features,
+                silver_path=args.silver,
+                output_root=args.output,
+                run_id=args.run_id,
+                max_clusters=args.max_clusters,
+                graph_iterations=args.graph_iterations,
+            )
+        except InsufficientFeatureDataError as error:
+            print(f"advanced analytics skipped: {error}", file=sys.stderr)
+            return INSUFFICIENT_FEATURE_DATA_EXIT_CODE
         print(json.dumps(result, sort_keys=True))
+        return 0
     finally:
         spark.stop()
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

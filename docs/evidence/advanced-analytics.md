@@ -52,6 +52,12 @@ Linux/container before treating it as integration-tested. The GraphFrames
 test validates the missing optional dependency diagnostic in this environment;
 GraphFrames algorithms themselves remain unverified here.
 
+The focused suite above used Python 3.11.5, which is below the project's
+declared Python 3.12 baseline; it is historical test evidence, not certification
+of the supported runtime. Re-run it under Python 3.12 before using it as a
+release check. The separate measured local batch run is recorded in
+`spark-optimization.md`.
+
 ## Measured run on ~1.1 million events (2026-11-30)
 
 `python -m spark.jobs.batch.experiments lambda` ran the whole batch layer once on the dataset

@@ -1,13 +1,14 @@
 # FinSight deployment
 
-Kubernetes is the assessed deployment target. Docker Compose remains the fast local integration profile for the ingestion/storage and streaming/serving slices. The Kubernetes manifests use a single broker and a single MongoDB replica; they prove orchestration, persistent state, service discovery and restart behavior, not production high availability.
+Kubernetes is the assessed deployment target. Docker Compose remains the fast local integration profile for the ingestion/storage and streaming/serving slices. The Kubernetes manifests define the intended orchestration, persistent state, service discovery, and restart behavior; they have not been exercised on a cluster. They use a single broker and a single MongoDB replica and are not a production high-availability design.
 
 Spark runs **on Kubernetes**, not in local mode: the speed-layer Deployment and the nightly batch CronJob are Spark drivers (client mode) that create executor pods through the `finsight-spark` service account (`spark-rbac.yaml`). The speed layer keeps 2 executors; the batch job uses dynamic allocation (1–3 executors, shuffle tracking).
 
 ## Prerequisites
 
-- Docker with at least 8 GiB available to the cluster profile.
-- Kubernetes with a default `ReadWriteOnce` StorageClass and at least 4 CPU / 8 GiB free.
+- Docker with Kubernetes enabled and enough memory for the peak workload described below.
+- Kubernetes v1.27 or newer (the batch CronJob uses the stable `.spec.timeZone` field) with a `ReadWriteOnce` StorageClass.
+- Capacity for the always-on speed layer and the batch job at its peak of three executors. The old 8 GiB figure is not a validated minimum; calculate peak pod requests including Spark memory overhead and leave room for the cluster. The PVC requests in these manifests total 27 GiB before storage-system overhead or backups.
 - `kubectl` and a current context selected explicitly.
 - A Supabase project URL, publishable key and server secret for authentication.
 
@@ -81,17 +82,26 @@ If a completed immutable Job already exists and its image/config changed, delete
 
 ## 5. Deploy workloads
 
+Before cutover, inspect existing CronJobs and Jobs, then suspend the legacy batch CronJob and stop any ad-hoc legacy publisher. The legacy and versioned publishers use different locks and must not run together.
+
+```bash
+kubectl -n finsight get cronjobs,jobs
+# Replace the placeholder with the existing legacy batch CronJob name, if present.
+kubectl -n finsight patch cronjob <legacy-batch-cronjob-name> --type=merge -p '{"spec":{"suspend":true}}'
+```
+
 ```bash
 kubectl apply -f deploy/k8s/ingestion.yaml
 kubectl apply -f deploy/k8s/producers.yaml
 kubectl apply -f deploy/k8s/spark-rbac.yaml
 kubectl apply -f deploy/k8s/spark.yaml
-kubectl apply -f deploy/k8s/batch.yaml
 kubectl apply -f deploy/k8s/app.yaml
 kubectl -n finsight rollout status deployment/finsight-ingestion --timeout=240s
 kubectl -n finsight rollout status deployment/finsight-speed-layer --timeout=300s
 kubectl -n finsight rollout status deployment/finsight-app --timeout=240s
 ```
+
+The API reader must be deployed before the versioned publisher. Do not apply `batch.yaml` or start a manual batch job yet; first deploy observability, verify the reader and MongoDB, then enable the publisher.
 
 Check that Spark is distributed: the driver pod plus its executor pods, spread over the nodes.
 
@@ -100,15 +110,7 @@ kubectl -n finsight get pods -l app.kubernetes.io/component=spark-executor -o wi
 kubectl -n finsight port-forward service/finsight-spark-ui 4040:4040   # Executors tab
 ```
 
-Run the batch layer now instead of waiting for 01:30 UTC (Bronze → Silver/Gold → MongoDB batch views → Lambda cutoff):
-
-```bash
-kubectl -n finsight create job --from=cronjob/finsight-batch batch-manual-001
-kubectl -n finsight get pods -w -l spark-role=executor
-kubectl -n finsight logs -f job/batch-manual-001
-```
-
-The executors appear and disappear with the load (dynamic allocation). `finsight-runtime-smoke` still only proves that the shared image can import the pinned Python libraries.
+`finsight-runtime-smoke` still only proves that the shared image can import the pinned Python libraries.
 
 ## 6. Deploy observability
 
@@ -125,17 +127,42 @@ kubectl -n finsight rollout status deployment/prometheus deployment/grafana depl
 
 See `monitoring/README.md` for exporter ownership and known empty-panel behavior.
 
+Confirm MongoDB is reachable from the API, then enable the versioned publisher:
+
+```bash
+kubectl -n finsight port-forward service/finsight-app 3000:80
+```
+
+In another terminal, confirm this returns `finsight_mongodb_up 1`, then enable the CronJob:
+
+```bash
+curl -fsS http://localhost:3000/api/metrics | grep '^finsight_mongodb_up '
+kubectl apply -f deploy/k8s/batch.yaml
+kubectl -n finsight get cronjob finsight-batch
+```
+
+Run the batch layer now instead of waiting for 01:30 UTC (Bronze → Silver/Gold → versioned MongoDB views → active publication manifest):
+
+```bash
+kubectl -n finsight create job --from=cronjob/finsight-batch batch-manual-001
+kubectl -n finsight get pods -w -l spark-role=executor
+kubectl -n finsight logs -f job/batch-manual-001
+```
+
+The executors appear and disappear with the load (dynamic allocation). After the job succeeds, verify the batch-success metric and an authenticated analytics response's `meta.source.publication_id`.
+
 ## 7. Verify service discovery and the dashboard
 
 ```bash
 kubectl -n finsight get pods,services,pvc,jobs,cronjobs
 kubectl -n finsight run dns-smoke --rm -i --restart=Never --image=busybox:1.37 -- \
   sh -c 'nslookup kafka && nslookup minio && nslookup mongodb && nslookup finsight-app'
-kubectl -n finsight port-forward service/finsight-app 3000:80
 kubectl -n finsight port-forward service/grafana 3001:3000
 ```
 
-Open `http://localhost:3000/analytics` after signing in. Loading, empty, error and stale states are deliberate. The page reads MongoDB serving results through the authenticated analytics API; it does not recompute Spark metrics in the browser.
+Keep the app port-forward from Step 6 running and open `http://localhost:3000/analytics` after signing in. Loading, empty, error and stale states are deliberate. The page reads MongoDB serving results through the authenticated analytics API; it does not recompute Spark metrics in the browser.
+
+`/api/health` is a process check and does not prove MongoDB connectivity. Use a valid token from the configured Supabase project when checking the authenticated analytics response; do not put it in a shared shell transcript.
 
 To publish the deterministic market fixture for a demo:
 
@@ -164,6 +191,10 @@ kubectl -n finsight rollout status deployment/finsight-ingestion --timeout=180s
 ```
 
 The expected result is recovery from the existing S3A checkpoint with the same final MongoDB serving counts. Process readiness alone is not sufficient evidence; run the replay/digest check from `serving.smoke.streaming_e2e` and record the measured recovery duration.
+
+The supported-symbol universe is a team decision, not inferred from the Spark configuration: the gateway currently allows five symbols, while the speed and batch Spark configurations contain 22. Until these are aligned, the gateway rejects symbols outside its five-symbol list, so do not claim end-to-end ingestion coverage for all 22. The project report records the two alignment options; no list is changed by this deployment guide.
+
+For versioned-publication cutover and rollback steps, follow [the serving contract](../serving/api_contract.md#publication-deployment-and-migration). In particular, an old reader can serve stale legacy data after a versioned publication; rollback requires republishing legacy views before switching readers.
 
 ## Local Compose regression
 

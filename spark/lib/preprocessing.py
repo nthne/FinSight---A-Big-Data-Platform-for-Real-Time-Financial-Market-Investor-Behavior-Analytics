@@ -66,7 +66,7 @@ class OutlierPolicy:
             "min_history": _int_setting(config, "outlier_min_history", cls.min_history),
             "flat_jump": _number_setting(config, "outlier_flat_jump", cls.flat_jump),
             "min_jump": _number_setting(config, "outlier_min_jump", cls.min_jump),
-            "centered": bool(config.get("outlier_centered", cls.centered)),
+            "centered": _bool_setting(config, "outlier_centered", cls.centered),
         }
         return cls(**values)
 
@@ -93,6 +93,13 @@ def _number_setting(config: dict[str, Any], key: str, default: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"configuration {key} must be a number")  # noqa: TRY004 - a bad config value
     return float(value)
+
+
+def _bool_setting(config: dict[str, Any], key: str, default: bool) -> bool:
+    value = config.get(key, default)
+    if not isinstance(value, bool):
+        raise ValueError(f"configuration {key} must be a boolean")
+    return value
 
 
 def _median(sorted_values: Column) -> Column:

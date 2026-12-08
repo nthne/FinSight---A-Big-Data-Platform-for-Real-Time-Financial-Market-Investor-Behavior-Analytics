@@ -168,14 +168,28 @@ def run(args: argparse.Namespace) -> dict:
             utc_iso(parse_iso(until) - timedelta(days=args.days)) if args.days > 0 else None
         )
         after = None
-    state = previous or {"version": 1, "dry_run": args.dry_run, "since": since, "until": until,
-                         "after": None, "acknowledged_total": 0, "per_source": {}}
+    state = previous or {
+        "version": 1,
+        "dry_run": args.dry_run,
+        "since": since,
+        "until": until,
+        "after": None,
+        "acknowledged_total": 0,
+        "validated_total": 0,
+        "per_source_processed": {},
+    }
+    if "validated_total" not in state:
+        state["validated_total"] = int(state.get("acknowledged_total", 0))
+        if args.dry_run:
+            state["acknowledged_total"] = 0
+    if "per_source_processed" not in state:
+        state["per_source_processed"] = state.pop("per_source", {})
     reader = SupabaseReader(HttpJsonClient(supabase_url, api_key))
     assets = reader.assets()
     contract = EventContract.from_file(Path(__file__).resolve().parents[2] / "data-contracts/events.schema.json")
     gateway = HttpJsonClient(gateway_url) if not args.dry_run else None
     new_count = 0
-    counters = Counter(state["per_source"])
+    counters = Counter(state["per_source_processed"])
     started = time.monotonic()
     atomic_json(checkpoint_path, state)
     try:
@@ -191,8 +205,10 @@ def run(args: argparse.Namespace) -> dict:
             new_count += 1
             counters[event["source"]] += 1
             state["after"] = [str(row["timestamp"]), str(row["price_id"])]
-            state["acknowledged_total"] = int(state["acknowledged_total"]) + 1
-            state["per_source"] = dict(counters)
+            state["validated_total"] = int(state["validated_total"]) + 1
+            if not args.dry_run:
+                state["acknowledged_total"] = int(state["acknowledged_total"]) + 1
+            state["per_source_processed"] = dict(counters)
             if new_count % 100 == 0:
                 atomic_json(checkpoint_path, state)
             if args.rate:
@@ -204,8 +220,10 @@ def run(args: argparse.Namespace) -> dict:
         atomic_json(checkpoint_path, state)
     report = {"origin": "Supabase market_prices (external providers only)",
               "mode": "validated_only" if args.dry_run else "gateway_accepted",
-              "new_records": new_count, "total_acknowledged": state["acknowledged_total"],
-              "per_source_total": state["per_source"],
+              "new_records": new_count,
+              "total_validated": state["validated_total"],
+              "total_acknowledged": state["acknowledged_total"],
+              "per_source_processed_total": state["per_source_processed"],
               "since": since, "until": until,
               "elapsed_seconds": round(time.monotonic() - started, 3),
               "note": "Gateway accepted != confirmed Bronze, Spark or MongoDB completion."}

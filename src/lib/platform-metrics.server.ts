@@ -1,5 +1,7 @@
 import type { Db, Document } from "mongodb";
 
+import { parseActiveBatchPublication } from "./batch-publication.ts";
+
 function label(value: unknown) {
   return String(value ?? "unknown")
     .replace(/\\/g, "\\\\")
@@ -22,7 +24,7 @@ export async function renderPlatformMetrics(db: Db) {
   const pingSeconds = (performance.now() - pingStarted) / 1_000;
   const metrics = db.collection<Document>("pipeline_quality_metrics");
   const since = new Date(Date.now() - 24 * 60 * 60 * 1_000);
-  const [progress, gates, latestMarket, batchRun, cutoffs] = await Promise.all([
+  const [progress, gates, latestMarket, batchRun, cutoffs, publicationState] = await Promise.all([
     metrics
       .aggregate([
         { $match: { kind: "progress" } },
@@ -40,7 +42,10 @@ export async function renderPlatformMetrics(db: Db) {
       .next(),
     metrics.find({ kind: "batch_run" }).sort({ completed_at: -1 }).limit(1).next(),
     db.collection<Document>("lambda_state").find({}).toArray(),
+    db.collection<Document>("batch_publication_state").findOne({ _id: "control" as never }),
   ]);
+  const activePublication = parseActiveBatchPublication(publicationState?.active_publication);
+  const activeCutoffs = activePublication?.cutoffs;
 
   const lines = [
     "# HELP finsight_mongodb_up Whether the serving database answered a ping.",
@@ -119,7 +124,17 @@ export async function renderPlatformMetrics(db: Db) {
     "# HELP finsight_lambda_batch_cutoff_timestamp_seconds Published Lambda batch cutoff per dataset.",
     "# TYPE finsight_lambda_batch_cutoff_timestamp_seconds gauge",
   );
-  if (batchRun) {
+  if (activePublication) {
+    lines.push(
+      `finsight_batch_last_success_timestamp_seconds ${dateSeconds(activePublication.completed_at)}`,
+      `finsight_batch_duration_seconds ${numeric(activePublication.duration_seconds)}`,
+    );
+    for (const stage of ["input", "silver", "rejected", "price_outlier"]) {
+      lines.push(
+        `finsight_batch_rows{stage="${stage}"} ${numeric(activePublication[`${stage}_rows`])}`,
+      );
+    }
+  } else if (batchRun) {
     lines.push(
       `finsight_batch_last_success_timestamp_seconds ${dateSeconds(batchRun.completed_at)}`,
       `finsight_batch_duration_seconds ${numeric(batchRun.duration_seconds)}`,
@@ -128,10 +143,18 @@ export async function renderPlatformMetrics(db: Db) {
       lines.push(`finsight_batch_rows{stage="${stage}"} ${numeric(batchRun[`${stage}_rows`])}`);
     }
   }
-  for (const state of cutoffs) {
-    lines.push(
-      `finsight_lambda_batch_cutoff_timestamp_seconds{dataset="${label(state._id)}"} ${dateSeconds(state.batch_cutoff)}`,
-    );
+  if (activeCutoffs) {
+    for (const [dataset, cutoff] of Object.entries(activeCutoffs)) {
+      lines.push(
+        `finsight_lambda_batch_cutoff_timestamp_seconds{dataset="${label(dataset)}"} ${dateSeconds(cutoff)}`,
+      );
+    }
+  } else {
+    for (const state of cutoffs) {
+      lines.push(
+        `finsight_lambda_batch_cutoff_timestamp_seconds{dataset="${label(state._id)}"} ${dateSeconds(state.batch_cutoff)}`,
+      );
+    }
   }
   return `${lines.join("\n")}\n`;
 }

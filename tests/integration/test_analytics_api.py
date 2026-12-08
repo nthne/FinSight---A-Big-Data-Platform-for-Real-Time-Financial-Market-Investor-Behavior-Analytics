@@ -18,6 +18,11 @@ from serving.keys import market_series_key, pseudonymize_user_id, serving_id, se
 from serving.lambda_reconciliation import dataset_id, publish_batch_cutoff
 from serving.mongo_sink import (
     ASSET_TIME_SERIES,
+    BATCH_ASSET_TIME_SERIES,
+    BATCH_PORTFOLIO_RISK,
+    BATCH_PUBLICATION_STATE,
+    BATCH_SEGMENTS,
+    BATCH_USER_ACTIVITY,
     LAMBDA_STATE,
     LATEST_MARKET,
     PIPELINE_METRICS,
@@ -204,6 +209,112 @@ def test_market_series_serves_each_window_from_exactly_one_layer(api, seeded, to
 
     _, _, limited = call(api, "market/series?symbol=AAPL&limit=2", tokens["a"])
     assert [p["close"] for p in limited["data"]["points"]] == [104.0, 105.0]  # most recent windows, ascending
+
+
+def test_active_publication_hides_legacy_and_incomplete_versions(api, seeded, tokens):
+    db = seeded
+    publication_id = "complete-publication-v2"
+    staged_id = "uncommitted-publication-v3"
+    cutoff_market = T + minutes(3)
+    cutoff_activity = T + minutes(5)
+    active_market = [
+        market_window("batch", minute, 300.0 + minute)
+        for minute in range(3)
+    ]
+    for doc in active_market:
+        doc["_id"] = f"batch|{publication_id}|{doc['series_key']}"
+        doc["publication_id"] = publication_id
+        doc["computed_at"] = NOW
+        doc["run_id"] = "batch-run-v2"
+    staged = dict(active_market[0])
+    staged.update({"_id": f"batch|{staged_id}|{staged['series_key']}", "publication_id": staged_id, "close": 999.0})
+
+    active_activity = activity_window("batch", USER_A, 0, 11)
+    active_activity.update(
+        {
+            "_id": f"batch|{publication_id}|{active_activity['series_key']}",
+            "publication_id": publication_id,
+            "computed_at": NOW,
+            "run_id": "batch-run-v2",
+        }
+    )
+    db[BATCH_ASSET_TIME_SERIES].insert_many([*active_market, staged])
+    db[BATCH_USER_ACTIVITY].insert_one(active_activity)
+    db[BATCH_PORTFOLIO_RISK].insert_one(
+        {
+            "_id": f"{USER_A}|{publication_id}",
+            "publication_id": publication_id,
+            "user_id": USER_A,
+            "computed_at": NOW,
+            "max_drawdown_pct": 33.3,
+            "run_id": "batch-run-v2",
+        }
+    )
+    db[BATCH_SEGMENTS].insert_one(
+        {
+            "_id": f"{USER_A}|{publication_id}",
+            "publication_id": publication_id,
+            "user_id": USER_A,
+            "computed_at": NOW,
+            "segment_id": 1,
+            "segment_label": "steady",
+            "features": {"turnover": 20.0},
+            "model_version": "batch-run-v2",
+        }
+    )
+    db[BATCH_PUBLICATION_STATE].insert_one(
+        {
+            "_id": "control",
+            "active_publication": {
+                "publication_id": publication_id,
+                "run_id": "batch-run-v2",
+                "started_at": T,
+                "completed_at": NOW,
+                "cutoffs": {
+                    "market:1m": cutoff_market,
+                    "user_activity:5m": cutoff_activity,
+                },
+            },
+        }
+    )
+    try:
+        status, _, market = call(api, "market/series?symbol=AAPL&granularity=1m", tokens["a"])
+        assert status == 200
+        assert [point["close"] for point in market["data"]["points"]] == [
+            300.0,
+            301.0,
+            302.0,
+            103.0,
+            104.0,
+            105.0,
+        ]
+        assert market["meta"]["source"]["publication_id"] == publication_id
+
+        _, _, activity = call(api, "me/activity?granularity=5m", tokens["a"])
+        assert activity["data"]["points"][0]["trade_count"] == 11
+
+        _, _, risk = call(api, "me/risk", tokens["a"])
+        assert risk["data"]["max_drawdown_pct"] == 33.3
+        assert risk["meta"]["source"]["publication_id"] == publication_id
+
+        _, _, segment = call(api, "me/segment", tokens["a"])
+        assert segment["data"]["segment_id"] == 1
+        assert segment["meta"]["source"]["publication_id"] == publication_id
+
+        _, _, health = call(api, "pipeline/health", tokens["admin"])
+        assert {(item["dataset"], item["batch_run_id"]) for item in health["data"]["lambda"]} == {
+            ("market:1m", "batch-run-v2"),
+            ("user_activity:5m", "batch-run-v2"),
+        }
+    finally:
+        db[BATCH_PUBLICATION_STATE].delete_one({"_id": "control"})
+        for collection in (
+            BATCH_ASSET_TIME_SERIES,
+            BATCH_USER_ACTIVITY,
+            BATCH_PORTFOLIO_RISK,
+            BATCH_SEGMENTS,
+        ):
+            db[collection].delete_many({"publication_id": {"$in": [publication_id, staged_id]}})
 
 
 @pytest.mark.parametrize(

@@ -104,7 +104,9 @@ groups:
           summary: FinSight persistent volume exceeds 85 percent
           description: Apply the documented retention/compaction policy before storage is exhausted.
       - alert: FinSightBatchLayerStale
-        expr: time() - finsight_batch_last_success_timestamp_seconds > 93600
+        expr: |
+          (time() - finsight_batch_last_success_timestamp_seconds > 93600)
+          or absent(finsight_batch_last_success_timestamp_seconds)
         for: 15m
         labels:
           severity: warning

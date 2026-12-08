@@ -64,7 +64,7 @@ Semantics in short:
 | `MAX_OFFSETS_PER_TRIGGER` | unset | rate limit per micro-batch |
 | `WATERMARK_DELAY` | `10 minutes` | |
 | `MAX_FUTURE_SKEW_SECONDS` | `300` | |
-| `KNOWN_ASSET_SYMBOLS` | unset | same comma list as the gateway ConfigMap; enables `UNKNOWN_SYMBOL` |
+| `KNOWN_ASSET_SYMBOLS` | unset | enables `UNKNOWN_SYMBOL`; the current Kubernetes gateway allows five symbols while Spark speed/batch allow 22, so the project must choose and align the official universe |
 | `TRIGGER_INTERVAL` | `10 seconds` | |
 | `CHECKPOINT_ROOT` | `s3a://fin-sight/checkpoints/speed` | persistent storage required |
 | `CURATED_ROOT` | `s3a://fin-sight/silver/speed` | |
@@ -109,6 +109,32 @@ in-process fake of the two Supabase endpoints the API calls
 uses its own database and drops it afterwards. `FINSIGHT_TEST_SPARK_MEMORY`
 (default `768m`) limits the local driver JVM.
 
+The publication-specific MongoDB tests are also run by
+`.github/workflows/batch-publication-mongo.yml`. To run that set locally:
+
+```bash
+FINSIGHT_TEST_MONGO_URI=mongodb://127.0.0.1:27017 python -m pytest \
+  spark/tests/test_batch_publish_lock.py \
+  spark/tests/test_batch_views.py \
+  spark/tests/test_experiments.py \
+  serving/tests/test_lambda_reconciliation.py \
+  tests/integration/test_analytics_api.py::test_active_publication_hides_legacy_and_incomplete_versions -v
+```
+
+The two `test_mongodb_*` cases in `spark/tests/test_batch_publish_lock.py`,
+the two publisher cases in `spark/tests/test_batch_views.py`, all three tests
+in `serving/tests/test_lambda_reconciliation.py` that use `mongo_db` or
+`plain_db`, and the
+`test_active_publication_hides_legacy_and_incomplete_versions` API case
+require a real MongoDB server. The experiment-count tests and fake-based lock
+and API reader tests do not establish MongoDB atomicity. The CI workflow uses
+MongoDB 8.0.34, matching the Kubernetes profile; it does not claim that a
+production cluster or Kubernetes deployment has been validated.
+
+The workflow uses `npm ci` with the checked-in lockfile. A local
+`npm ci --ignore-scripts --no-audit --no-fund` completed successfully during
+the handover review; the GitHub Actions workflow itself has not yet run.
+
 ## Status
 
 | Item | State |
@@ -122,5 +148,5 @@ uses its own database and drops it afterwards. `FINSIGHT_TEST_SPARK_MEMORY`
 | S3A checkpoints and outputs | run against MinIO; restart resumes from the S3A checkpoints and a duplicate replay leaves the serving view unchanged |
 | HTTP routes `/api/analytics/*` | implemented (`src/routes/api/analytics.$.ts`, `src/lib/analytics*.ts`); 14 integration tests pass through `vite dev` + MongoDB 8.0 with a fake Supabase Auth (`tests/integration/`) |
 | Container image and local compose profile | `spark/jobs/streaming/Dockerfile`, `deploy/docker-compose.streaming.yml`, smoke test `serving/smoke/streaming_e2e.py` |
-| Kubernetes manifest for the streaming jobs | to do (needs the platform MongoDB service from Person D) |
+| Kubernetes manifests for the streaming and batch jobs | present under `deploy/k8s/`; cluster deployment and restart/replay remain unverified (see `deploy/README.md`) |
 | Lessons 3, 5, 11 | to do (Week 5) |
