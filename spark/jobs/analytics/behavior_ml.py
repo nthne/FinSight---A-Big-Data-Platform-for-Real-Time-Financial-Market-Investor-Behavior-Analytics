@@ -5,10 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from pyspark.ml import Pipeline
-from pyspark.ml.clustering import KMeans
-from pyspark.ml.evaluation import ClusteringEvaluator
-from pyspark.ml.feature import StandardScaler, VectorAssembler
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 from pyspark.sql.functions import udf
@@ -78,6 +74,14 @@ def train_investor_segments(
     seed: int = 42,
 ) -> SegmentationResult:
     """Fit a scaled, deterministic-seed KMeans model and report silhouette."""
+    # Basic batch classification uses only Spark SQL. Load ML dependencies
+    # when training is requested so the regular batch also runs in the
+    # streaming image without optional NumPy/MLlib dependencies.
+    from pyspark.ml import Pipeline
+    from pyspark.ml.clustering import KMeans
+    from pyspark.ml.evaluation import ClusteringEvaluator
+    from pyspark.ml.feature import StandardScaler, VectorAssembler
+
     if max_clusters < 2:
         raise ValueError("max_clusters must be at least 2")
     missing = [name for name in FEATURE_COLUMNS if name not in features.columns]

@@ -87,9 +87,22 @@ def _activity_aggs() -> list:
     ]
 
 
-def user_activity_windows(events: DataFrame, spec: WindowSpec, watermark: str, overtrading_threshold: int) -> DataFrame:
-    deduped = events.withWatermark("event_time", watermark).dropDuplicatesWithinWatermark(["event_id"])
-    return aggregate_activity_windows(deduped, spec, layer="speed", overtrading_threshold=overtrading_threshold)
+def user_activity_windows(
+    events: DataFrame,
+    spec: WindowSpec,
+    watermark: str,
+    overtrading_threshold: int,
+    *,
+    layer: str = "speed",
+) -> DataFrame:
+    deduped = (
+        events.withWatermark("event_time", watermark).dropDuplicatesWithinWatermark(["event_id"])
+        if events.isStreaming
+        else events.dropDuplicates(["event_id"])
+    )
+    return aggregate_activity_windows(
+        deduped, spec, layer=layer, overtrading_threshold=overtrading_threshold
+    )
 
 
 def aggregate_activity_windows(events: DataFrame, spec: WindowSpec, *, layer: str, overtrading_threshold: int) -> DataFrame:

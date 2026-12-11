@@ -118,7 +118,7 @@
         "low_price": { "$ref": "#/$defs/money" },
         "close_price": { "type": "number", "exclusiveMinimum": 0 },
         "volume": { "type": "number", "minimum": 0 },
-        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "Monetary currency code, or PTS for non-monetary index points; PTS must never undergo FX conversion." },
         "provider_symbol": { "type": "string", "minLength": 1, "maxLength": 64 }
       }
     },

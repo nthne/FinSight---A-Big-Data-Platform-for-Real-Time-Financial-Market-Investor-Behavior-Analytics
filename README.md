@@ -106,20 +106,20 @@ ALPHA_VANTAGE_API_KEY=<your-alpha-vantage-api-key>
 For the local Big Data path, set the following server-side values:
 
 ```env
-VITE_MARKET_REFRESH_MODE=local
 INGESTION_GATEWAY_URL=http://localhost:18080
 INGESTION_GATEWAY_TOKEN=local-integration-token
 ANALYTICS_USER_SALT=<local-random-salt>
+MARKET_COLLECTION_INTERVAL_SECONDS=300
 ```
 
-With `VITE_MARKET_REFRESH_MODE=local`, the frontend calls the local server
-refresh route. That route stores market prices in Supabase and publishes the
-same market events to the local ingestion gateway, which forwards them to
-Kafka. Keep the gateway token and analytics salt server-only; never prefix
-them with `VITE_`.
-
-The default mode remains the deployed Supabase Edge Function. Use that mode
-only when the Edge Function has a reachable ingestion gateway.
+The Docker `market-collector` service fetches prices every five minutes without
+a browser, login session or running web server. It stores VND app prices in
+Supabase and sends raw USD/VND or index-point events through the ingestion gateway to Kafka.
+The web only reads/subscribes to the stored prices. See `deploy/README.md` for
+the complete collector, Bronze, Spark and MongoDB startup commands and FX setup.
+Keep the gateway token, Supabase secret and analytics salt server-only; never
+prefix them with `VITE_`. Hosted Edge Function collection is scheduled by its
+server-side Cron configuration, independently of the frontend.
 
 `VITE_*` variables are available in browser code. Keep `SUPABASE_SERVICE_ROLE_KEY` and other server-only keys without the `VITE_` prefix.
 

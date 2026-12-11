@@ -22,22 +22,22 @@ Show the JSON counters printed by the Bronze job, then run `storage.jobs.verify_
 
 ## Local frontend to Kafka path
 
-To connect the local dashboard to the same ingestion path, keep the server-only
-values in `.env` and set `VITE_MARKET_REFRESH_MODE=local`:
+To collect prices without a browser, keep the server-only configuration in
+`.env` and start the `market-collector` Docker service:
 
 ```env
-VITE_MARKET_REFRESH_MODE=local
 INGESTION_GATEWAY_URL=http://localhost:18080
 INGESTION_GATEWAY_TOKEN=local-integration-token
 ANALYTICS_USER_SALT=<local-random-salt>
+MARKET_COLLECTION_INTERVAL_SECONDS=300
 ```
 
-Start the Compose profile before starting the frontend with `npm.cmd run dev`.
-After login, the dashboard calls `/api/market/refresh` immediately and every
-five minutes. The server route writes fetched prices to Supabase and sends the
-same normalized `market_quote` events to the local gateway. The gateway routes
-them to Kafka; the Bronze job then writes them to MinIO. The browser never sees
-the gateway token.
+Start Compose with `--env-file .env` and the integration/streaming files from
+`deploy/README.md`. The collector runs immediately and every five minutes,
+writes VND app prices to Supabase, and sends raw market events to the gateway.
+The gateway routes them to Kafka; the Bronze job writes them to MinIO. The
+frontend is optional and never sees the gateway token. Its manual refresh route
+remains authenticated, but the browser no longer schedules source calls.
 
 Check the link with the gateway `/metrics` endpoint and a Kafka consumer on the
 `market-quotes` topic. This local mode does not require a public ingestion URL

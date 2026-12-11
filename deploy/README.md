@@ -4,6 +4,140 @@ Kubernetes is the assessed deployment target. Docker Compose remains the fast lo
 
 Spark runs **on Kubernetes**, not in local mode: the speed-layer Deployment and the nightly batch CronJob are Spark drivers (client mode) that create executor pods through the `finsight-spark` service account (`spark-rbac.yaml`). The speed layer keeps 2 executors; the batch job uses dynamic allocation (1–3 executors, shuffle tracking).
 
+## Local five-minute test on Windows
+
+Run commands from the repository root. Keep Docker Desktop running and prevent
+the computer from sleeping. A screen that is turned off does not stop the jobs.
+
+Keep the existing Supabase settings in `.env`, and add the local settings:
+
+```env
+INGESTION_GATEWAY_URL=http://localhost:18080
+INGESTION_GATEWAY_TOKEN=local-integration-token
+ANALYTICS_USER_SALT=<a-random-server-only-value>
+MONGO_URI=mongodb://127.0.0.1:27027/finsight
+MONGO_DATABASE=finsight
+KNOWN_ASSET_SYMBOLS=AAPL,TSLA,MSFT,BTC,GOLD,ETH,VNRE,VIC,VNM,VCB,BID,CTG,ACB,HPG,FPT,MWG,VHM,GAS,VN30,VNINDEX,GLD,NVDA,GOOGL,AMZN,NASDAQ
+USD_VND_RATE=<verified-reference-rate>
+USD_VND_RATE_DATE=<YYYY-MM-DD>
+USD_VND_RATE_SOURCE=frankfurter-reference
+BATCH_PUBLISH_MONGO=true
+MARKET_COLLECTION_INTERVAL_SECONDS=300
+```
+
+The Compose services share `KNOWN_ASSET_SYMBOLS` from `.env`; update it when
+adding assets. The fallback remains the original five-symbol fixture universe.
+Obtain the rate/date from `https://api.frankfurter.dev/v2/rate/USD/VND`. These
+are explicitly configured reference rates, not automatic live FX quotes. Keep
+the snapshot values in a run's metadata when replaying that run.
+
+Start the containers. The web is optional for collection and processing:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.integration.yml -f deploy/docker-compose.streaming.yml up -d --build
+npm.cmd run dev
+```
+
+The `market-collector` Docker service fetches sources immediately and every
+300 seconds, independently of the web server, browser, user login and Spark
+batch duration. It supports CoinGecko, Yahoo chart quotes, KBS indices and
+Alpha Vantage. Synthetic prices and VNRE are excluded. Yahoo covers Vietnamese equities (`VIC.VN`,
+`VHM.VN`, `VCB.VN`, `BID.VN`, `CTG.VN`, `ACB.VN`, etc.), US equities, the GLD
+ETF and COMEX gold futures (`GC=F`). GOLD is priced per troy ounce, not SJC gold
+per tael. USD prices are converted; Vietnamese equity prices already in VND
+are retained without multiplying by 1,000 or applying FX again.
+Yahoo requests run with at most four concurrent calls. Its actual quote time
+is preserved when markets are closed or delayed, keeping event IDs stable
+across repeated closing quotes. `sources.yahoo.symbols` reports each symbol's
+timestamp/currency or error. VN30/VNINDEX use `data_source=kbs` and provider
+symbols `VN30`/`VNINDEX`; NASDAQ uses Yahoo `^IXIC`. Their asset currency is
+the explicit non-monetary unit `PTS`. PTS values are preserved through app,
+Kafka, Silver/Gold and MongoDB without FX, shown as points and excluded from
+direct trading. KBS zero-volume padded bars outside trading are skipped so
+their timestamps do not make closed-market prices appear new. Other sources
+without adapters are identified in status. A partial source failure keeps
+successful quotes flowing and remains visible in the status error.
+Open `http://127.0.0.1:5173` only to view results or generate app activity.
+The frontend reads/subscribes to prices and does not schedule provider calls.
+The authenticated `/api/market/refresh` endpoint remains a manual operation.
+
+Collector state and counters survive restarts in the `market-collector-state`
+volume. It persists each cycle before writing app prices or publishing raw
+events. Pending phases retry with stable event IDs and an idempotent price
+upsert; the outbox contains no API keys. Sources have timeouts and bounded
+retries. Health checks require at least one recent real quote and no pending
+deliveries. Check per-source/per-symbol errors for partial coverage failures;
+a healthy container does not mean every configured asset has a quote.
+Inspect the worker without opening the web:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.integration.yml -f deploy/docker-compose.streaming.yml logs --tail 5 market-collector
+docker compose --env-file .env -f deploy/docker-compose.integration.yml -f deploy/docker-compose.streaming.yml exec -T market-collector cat /app/state/status.json
+```
+
+The status distinguishes collection cycles, real quote counts, source errors
+and pending deliveries from Bronze/batch cycles, which can process no new data.
+
+In another terminal, run the Bronze worker, optionally including Silver/Gold:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File deploy/run-local-data.ps1 -Batch
+```
+
+Use `-Once` for one cycle, or omit `-Batch` to run only Kafka-to-Bronze. The
+default interval is 300 seconds. Jobs run sequentially, so a slow batch cannot
+overlap the next cycle. Kafka offsets commit after Bronze succeeds. Each cycle
+has a unique run ID; Spark checkpoints and Docker volumes survive restarts.
+
+Check `/analytics`, `http://localhost:18080/metrics`, and the MinIO console at
+`http://localhost:9001` (local-only user `finsight-local`, password
+`finsight-local-secret`). Streaming writes serving results to MongoDB. Batch
+writes normalized Silver/Gold Parquet to MinIO, then publishes market windows,
+user activity, portfolio risk and educational behavior views to MongoDB. Batch
+also restores the latest known quote per asset, including delayed Yahoo quotes
+outside the streaming watermark. A last-event-time guard preserves any newer
+speed quote; the original source time remains visible as quote age. Each
+dataset's Lambda cutoff advances only after all serving writes succeed. Partial
+windows stay in the speed layer. Gold includes daily windows, which become
+authoritative after the day closes. Behavior labels use the existing descriptive
+rules (`model_version=behavior-rules-v1`); MLlib/GraphFrames training is separate.
+An empty behavioral panel also needs real app actions/trades, not only quotes.
+
+The local collector emits raw USD/VND or index-point quotes to Kafka/Bronze and saves converted
+asset-currency prices for the web app. Spark applies the same reference snapshot
+before market aggregation. Silver/Gold retain `raw_close_price`, `raw_volume`,
+`reported_currency`, `source_currency`, FX rate/date/source, and a legacy repair
+flag. CoinGecko's monetary turnover volume is converted; share/unit volume is
+unchanged. VND quotes are not multiplied again. Missing FX configuration fails
+USD processing instead of guessing a rate.
+
+Apply `20261125060000_real_market_indices_and_remove_synthetic.sql` to configure
+the three indices, disable VNRE, remove synthetic app prices and reject future
+synthetic price writes. The frontend has no seeded prices, generated histories,
+invented buy/sell ratios or bid/ask quotes. Replay filters exclude synthetic
+sources and the audited smoke/contract fixtures. Gold source pivots separate
+PTS from VND; correlations with zero variance return null. Use a new
+`SPEED_RUN_ID` such as `compose-real-points-v2` for this policy. Local cleanup
+backs up only affected objects/documents under `maintenance-backups/` before
+removing rows with explicit synthetic markers. Historical aggregate snapshots
+remain audit artifacts; a clean full batch rebuilds active serving views.
+
+For the already-audited local data mislabeled VND, configure
+`LEGACY_USD_SOURCES=coingecko` and `LEGACY_USD_BEFORE=<UTC ingestion timestamp>`.
+Only matching rows before that fence are repaired; new VND quotes are untouched.
+Never enable this repair for an unaudited source. Keep Bronze unchanged. When
+changing currency semantics/reference snapshots, select a new `SPEED_RUN_ID`
+(for example `compose-vnd-v1`) and replay from Kafka to rebuild aggregates;
+existing checkpoint directories remain preserved.
+
+Stop the foreground Bronze/batch worker or web with Ctrl+C. The Docker source
+collector continues until its service is stopped. Stop all containers while
+preserving their volumes with:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.integration.yml -f deploy/docker-compose.streaming.yml stop
+```
+
 ## Prerequisites
 
 - Docker with at least 8 GiB available to the cluster profile.

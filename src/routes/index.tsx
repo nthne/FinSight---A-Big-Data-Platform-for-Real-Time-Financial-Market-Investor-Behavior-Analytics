@@ -20,7 +20,7 @@ import { portfolioValue, useTradingStore, type ExecutedOrder, type Position } fr
 import { InsightCard } from "@/components/insight-card";
 import { useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { formatVnd } from "@/lib/currency";
+import { formatMarketPrice, formatVnd } from "@/lib/currency";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -55,7 +55,7 @@ function Overview() {
 
   const watch = useMemo(
     () =>
-      ASSETS.slice(0, 5).map((a) => ({ sym: a.symbol, name: a.name, px: a.price, ch: a.change })),
+      ASSETS.slice(0, 5).map((a) => ({ sym: a.symbol, name: a.name, px: a.price, ch: a.change, currency: a.currency })),
     [marketVersion],
   );
   const analytics = useMemo(
@@ -64,7 +64,7 @@ function Overview() {
   );
   const marketCtx = useMemo(() => {
     const top = ASSETS.slice(0, 8)
-      .map((a) => `${a.symbol} ${a.class} px=${formatVnd(a.price, 2)} chg=${a.change}%`)
+      .map((a) => `${a.symbol} ${a.class} px=${formatMarketPrice(a.price, a.currency, 2)} chg=${a.change}%`)
       .join("; ");
     const pos = positions
       .map((p) => {
@@ -251,7 +251,7 @@ function Overview() {
                   </div>
                   <div className="text-right">
                     <div className="font-mono num text-sm">
-                      {formatVnd(w.px, w.px >= 1000 ? 0 : 2)}
+                      {formatMarketPrice(w.px, w.currency, w.currency === "PTS" || w.px < 1000 ? 2 : 0)}
                     </div>
                     <div
                       className={`text-xs font-mono num inline-flex items-center gap-0.5 ${w.ch >= 0 ? "text-success" : "text-destructive"}`}

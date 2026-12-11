@@ -16,14 +16,13 @@ import {
   getAsset,
   getRealtimeAssets,
   getTimeframeChange,
-  priceHistory,
   type Asset,
   type Timeframe,
 } from "@/lib/market";
 import { saveTradingSnapshot } from "@/lib/trading-sync";
 import { loadMarketPriceHistory } from "@/lib/market-sync";
 import { useTradingStore, type OrderType, type Side } from "@/lib/store";
-import { formatVnd } from "@/lib/currency";
+import { formatMarketPrice, formatVnd } from "@/lib/currency";
 import { logUserAction } from "@/lib/user-data.functions";
 import { publishTradeEvents } from "@/lib/analytics-events.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -196,6 +195,7 @@ function Trading() {
 
   function handleAdd(asset = current) {
     if (!asset) return;
+    if (asset.currency === "PTS") return toast.error("Index benchmarks are view only");
     if (qty <= 0) return toast.error("Quantity must be greater than zero");
     addToBasket({ symbol: asset.symbol, side, qty, type });
     setSelected(asset.symbol);
@@ -509,8 +509,6 @@ function AssetRow({
 }) {
   const changeValue = getTimeframeChange(asset, timeframe);
   const positive = changeValue >= 0;
-  const buyPct = Math.min(94, Math.max(8, 50 + changeValue * 7));
-  const sellPct = 100 - buyPct;
   return (
     <tr className={active ? "bg-blue-50/80" : "bg-white hover:bg-blue-50/50"}>
       <td className="px-4 py-3">
@@ -544,16 +542,7 @@ function AssetRow({
         <MiniChart symbol={asset.symbol} positive={positive} />
       </td>
       <td className="px-4 py-3">
-        <div className="mx-auto w-32">
-          <div className="flex justify-between text-[0.65rem]">
-            <span className="text-emerald-600">{buyPct.toFixed(0)}%</span>
-            <span className="text-red-600">{sellPct.toFixed(0)}%</span>
-          </div>
-          <div className="mt-1 flex h-1.5 overflow-hidden rounded bg-red-100">
-            <div className="bg-emerald-500" style={{ width: `${buyPct}%` }} />
-            <div className="bg-red-500" style={{ width: `${sellPct}%` }} />
-          </div>
-        </div>
+        <div className="text-center text-xs text-muted-foreground">Unavailable</div>
       </td>
       <td className="px-4 py-3 text-right">
         <div className="flex justify-end gap-1.5">
@@ -561,6 +550,7 @@ function AssetRow({
             size="sm"
             variant="outline"
             onClick={onBuy}
+            disabled={asset.currency === "PTS"}
             className="h-8 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
           >
             Buy
@@ -569,6 +559,7 @@ function AssetRow({
             size="sm"
             variant="outline"
             onClick={onSell}
+            disabled={asset.currency === "PTS"}
             className="h-8 border-red-200 text-red-700 hover:bg-red-50"
           >
             Sell
@@ -812,5 +803,5 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function formatPrice(asset: Asset) {
-  return formatVnd(asset.price, asset.price >= 1000 ? 0 : 2);
+  return formatMarketPrice(asset.price, asset.currency, asset.currency === "PTS" || asset.price < 1000 ? 2 : 0);
 }

@@ -41,6 +41,7 @@ from spark.jobs.streaming.common import (
     ts_key,
 )
 from spark.lib.envelope import valid_events
+from spark.lib.currency import CurrencySettings, normalize_stream_quotes
 from spark.lib.streaming_config import (
     MARKET_1M,
     MARKET_5M_ROLLING,
@@ -56,20 +57,24 @@ QUERIES = {"market_1m": MARKET_1M, "market_5m_rolling": MARKET_5M_ROLLING}
 
 def market_events(raw: DataFrame, cfg: StreamingConfig) -> DataFrame:
     parsed = parse_stream(raw, cfg)
-    return valid_events(parsed, "market_quote")
+    return normalize_stream_quotes(valid_events(parsed, "market_quote"), CurrencySettings.from_env())
 
 
-def market_window_metrics(events: DataFrame, spec: WindowSpec, watermark: str) -> DataFrame:
+def market_window_metrics(events: DataFrame, spec: WindowSpec, watermark: str, *, layer: str = "speed") -> DataFrame:
     """Windowed market metrics with deterministic serving keys.
 
     Ties between quotes with the same event time are broken by ``event_id``
     so open/close are reproducible across replays.
     """
-    deduped = events.withWatermark("event_time", watermark).dropDuplicatesWithinWatermark(["event_id"])
+    deduped = (
+        events.withWatermark("event_time", watermark).dropDuplicatesWithinWatermark(["event_id"])
+        if events.isStreaming
+        else events.dropDuplicates(["event_id"])
+    )
     return aggregate_market_windows(
         deduped,
         spec,
-        layer="speed",
+        layer=layer,
         price=F.col("payload.close_price"),
         volume=F.col("payload.volume"),
         currency=F.col("payload.currency"),

@@ -307,7 +307,7 @@ const ROUTES: Record<string, Route> = {
       );
       return {
         data,
-        source: { collection: COLLECTIONS.latest, layers: ["speed"] },
+        source: { collection: COLLECTIONS.latest, layers: [...new Set(docs.map((doc) => doc.layer ?? "speed"))].sort() },
         freshness: newest
           ? freshness(
               asDate(newest.last_event_time),

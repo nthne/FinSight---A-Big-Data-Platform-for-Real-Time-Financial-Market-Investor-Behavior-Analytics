@@ -417,7 +417,7 @@ function AnalyticsDashboard() {
                   </div>
                 </div>
                 <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                  Segment labels summarize model features and do not diagnose behavior or recommend
+                    These educational labels summarize recorded activity and do not diagnose behavior or recommend
                   a trade.
                 </p>
                 <SourceLegend response={segment.data} compact />
@@ -425,7 +425,7 @@ function AnalyticsDashboard() {
             ) : (
               <EmptyState
                 title="Segment not available"
-                description="The MLlib batch job has not published a segment for this user."
+                  description="A completed batch analysis is required to publish an educational pattern for this user."
               />
             )}
           </Card>
@@ -690,6 +690,7 @@ function formatWindowTime(value: string) {
 }
 
 function formatMoney(value: number, currency: string | null) {
+  if (currency === "PTS") return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} pts`;
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",

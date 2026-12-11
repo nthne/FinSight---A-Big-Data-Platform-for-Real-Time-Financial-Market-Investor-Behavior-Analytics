@@ -1,0 +1,9 @@
+{
+  "name": "finsight-market-collector",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2"
+  }
+}

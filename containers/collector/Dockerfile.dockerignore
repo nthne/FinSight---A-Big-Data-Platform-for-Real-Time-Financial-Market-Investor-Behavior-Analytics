@@ -1,0 +1,9 @@
+*
+!containers/
+!ingestion/
+!src/
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*

@@ -54,6 +54,11 @@ Semantics in short:
 - **Effectively exactly-once:** Kafka offsets and state are checkpointed, and every MongoDB write is an upsert on a deterministic `_id` that `$set`s complete aggregate values. A retried or replayed micro-batch rewrites identical documents. `pipeline_quality_metrics` records `attempts` per batch as evidence.
 - **No stale overwrite:** `latest_market_metrics` only accepts a quote whose `last_event_time` is not older than the stored one.
 
+The Gold batch publisher also updates `latest_market_metrics` from the full
+history using that same event-time guard. This recovers delayed Yahoo quotes
+and closed-market prices that fall outside the streaming watermark. Their
+original quote timestamps and freshness indicators are retained.
+
 ## Configuration
 
 | Variable | Default | Notes |

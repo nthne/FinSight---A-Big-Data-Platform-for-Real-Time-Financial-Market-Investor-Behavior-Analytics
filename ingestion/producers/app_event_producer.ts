@@ -10,7 +10,7 @@ export interface FinSightEvent {
   event_id: string;
   event_type: FinSightEventType;
   schema_version: "1.0.0";
-  source: "finsight_app";
+  source: string;
   event_time: string;
   ingestion_time: string;
   asset_symbol?: string;
