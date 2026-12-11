@@ -81,7 +81,7 @@ def seeded(analytics_db):
     write(db, LATEST_MARKET, [
         {"_id": "AAPL", "asset_symbol": "AAPL", "last_price": 105.0, "currency": "VND", "source": "yahoo",
          "last_event_time": NOW - dt.timedelta(seconds=30), "window_return_pct": 0.5},
-        {"_id": "MSFT", "asset_symbol": "MSFT", "last_price": 300.0, "currency": "VND", "source": "yahoo",
+        {"_id": "MSFT", "asset_symbol": "MSFT", "last_price": 300.0, "currency": "VND", "source": "yahoo", "layer": "batch",
          "last_event_time": NOW - dt.timedelta(hours=1), "window_return_pct": -0.2},
     ], guard_field="last_event_time")
 
@@ -223,6 +223,17 @@ def test_latest_quotes_report_staleness_and_the_disclaimer(api, seeded, tokens):
     quotes = {q["asset_symbol"]: q for q in body["data"]}
     assert set(quotes) == {"AAPL", "MSFT"}  # unknown symbols return no data, not an error
     assert quotes["AAPL"]["stale"] is False and quotes["MSFT"]["stale"] is True
+    assert body["meta"]["source"]["layers"] == ["batch", "speed"]
     assert 25 <= quotes["AAPL"]["quote_age_seconds"] <= 600
     assert body["meta"]["freshness"]["stale_after_seconds"] == 120
     assert body["meta"]["disclaimer"].startswith("Educational analytics")
+
+
+def test_manual_market_refresh_still_requires_authentication(api):
+    request = urllib.request.Request(
+        f"{api}/api/market/refresh", data=b"{}", method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as failure:
+        urllib.request.urlopen(request, timeout=30)
+    assert failure.value.code == 401

@@ -40,10 +40,16 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       STARTING_OFFSETS: earliest
-      KNOWN_ASSET_SYMBOLS: AAPL,TSLA,MSFT,BTC,GOLD
+      KNOWN_ASSET_SYMBOLS: ${KNOWN_ASSET_SYMBOLS:-AAPL,TSLA,MSFT,BTC,GOLD}
       MONGO_URI: mongodb://mongodb:27017
       MONGO_DATABASE: finsight
-      RUN_ID: compose-local
+      RUN_ID: ${SPEED_RUN_ID:-compose-local}
+      USD_VND_RATE: ${USD_VND_RATE:-}
+      USD_VND_RATE_DATE: ${USD_VND_RATE_DATE:-}
+      USD_VND_RATE_SOURCE: ${USD_VND_RATE_SOURCE:-}
+      LEGACY_USD_SOURCES: ${LEGACY_USD_SOURCES:-}
+      LEGACY_USD_BEFORE: ${LEGACY_USD_BEFORE:-}
+      BATCH_PUBLISH_MONGO: ${BATCH_PUBLISH_MONGO:-false}
       CHECKPOINT_ROOT: s3a://fin-sight/checkpoints/speed
       CURATED_ROOT: s3a://fin-sight/silver/speed
       DIAGNOSTICS_ROOT: s3a://fin-sight/diagnostics

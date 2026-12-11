@@ -13,6 +13,7 @@ from pyspark.sql.streaming import StreamingQuery
 from serving.keys import SPARK_TS_PATTERN
 from serving.mongo_sink import PIPELINE_METRICS, MongoUpsertWriter, SinkSettings, record_batch_metrics, shared_client
 from spark.lib.envelope import parse_events
+from spark.lib.market_policy import real_market_events
 from spark.lib.progress_listener import MongoProgressListener
 from spark.lib.streaming_config import StreamingConfig
 
@@ -21,11 +22,11 @@ log = logging.getLogger(__name__)
 
 def parse_stream(raw: DataFrame, cfg: StreamingConfig) -> DataFrame:
     """``parse_events`` with the validation settings of this deployment."""
-    return parse_events(
+    return real_market_events(parse_events(
         raw,
         max_future_skew_seconds=cfg.max_future_skew_seconds,
         known_symbols=cfg.known_asset_symbols,
-    )
+    ))
 
 
 def ts_key(col: Column | str) -> Column:

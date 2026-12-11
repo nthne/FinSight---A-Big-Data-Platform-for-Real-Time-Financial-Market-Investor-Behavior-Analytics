@@ -133,7 +133,7 @@ def test_portfolio_risk_and_behavior_concentration(spark):
 def test_batch_run_writes_idempotent_run_outputs_and_metadata(spark, tmp_path):
     input_path = str(tmp_path / "bronze")
     output_path = str(tmp_path / "derived")
-    bronze_frame(spark, market_events() + portfolio_events()).write.mode("overwrite").parquet(
+    bronze_frame(spark, market_events() + portfolio_events()).write.mode("overwrite").partitionBy("event_type", "event_date").parquet(
         input_path
     )
 
@@ -163,5 +163,9 @@ def test_batch_run_writes_idempotent_run_outputs_and_metadata(spark, tmp_path):
         "api_token": "[REDACTED]",
     }
     assert set(metadata["output_paths"]) >= {"market_daily", "portfolio_risk"}
-    assert spark.read.parquet(metadata["output_paths"]["market_daily"]).count() == 3
+    # Three quotes for one asset on one day produce one daily aggregate.
+    daily = spark.read.parquet(metadata["output_paths"]["market_daily"]).collect()
+    assert len(daily) == 1
+    assert daily[0].quote_count == 3
+    assert {partition["event_date"] for partition in metadata["input_partitions"]} == {"2026-10-05"}
     assert spark.read.text(f"{output_path}/_runs/deterministic-test").count() == 1

@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/sheet";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/use-auth";
-import { supabase } from "@/integrations/supabase/client";
 import { getRealtimeAssets } from "@/lib/market";
 import { loadLatestMarketData, subscribeToMarketData } from "@/lib/market-sync";
 import { useTradingStore } from "@/lib/store";
@@ -116,52 +115,7 @@ export function AppShell() {
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const useLocalMarketRefresh = import.meta.env.VITE_MARKET_REFRESH_MODE === "local";
-    const refreshMarketData = async () => {
-      if (!user?.id) return;
-      try {
-        if (useLocalMarketRefresh) {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
-          if (!session?.access_token) return;
-
-          const response = await fetch("/api/market/refresh", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-          if (!response.ok) throw new Error(`Local market refresh returned HTTP ${response.status}`);
-          return;
-        }
-
-        const [quotesResult, cryptoResult] = await Promise.all([
-          supabase.functions.invoke("market-refresh", { body: { mode: "quotes" } }),
-          supabase.functions.invoke("market-refresh", { body: { mode: "crypto" } }),
-        ]);
-        if (quotesResult.error) throw quotesResult.error;
-        if (cryptoResult.error) throw cryptoResult.error;
-      } catch (error) {
-        if (!cancelled) {
-          console.error("[Market refresh] Could not refresh market data", error);
-        }
-      }
-    };
-
-    void refreshMarketData();
-    const intervalId = window.setInterval(
-      () => {
-        void refreshMarketData();
-      },
-      5 * 60 * 1000,
-    );
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [user?.id]);
+  // The background collector owns fetching; the web only reads/subscribes to prices.
 
   return (
     <SidebarProvider>

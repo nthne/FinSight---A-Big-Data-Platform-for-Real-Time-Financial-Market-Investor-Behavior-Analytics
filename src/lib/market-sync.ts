@@ -148,6 +148,7 @@ export async function loadMarketPriceHistory(
 }
 
 function buildSnapshot(latest: PriceRow, asset?: AssetRow): MarketSnapshot | null {
+  if (!asset || asset.symbol === "VNRE" || ["simulation", "simulated_index", "mock", "seed", "synthetic"].includes(latest.source ?? "")) return null;
   const symbol = asset?.symbol ?? latest.symbol;
   if (!symbol) return null;
   return {

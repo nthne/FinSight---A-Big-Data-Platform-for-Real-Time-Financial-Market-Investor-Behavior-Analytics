@@ -64,6 +64,7 @@ export const useTradingStore = create<State>((set, get) => ({
   marketVersion: 0,
   addToBasket: (line) =>
     set((s) => {
+      if (getAsset(line.symbol)?.currency === "PTS") return s;
       const idx = s.basket.findIndex((b) => b.symbol === line.symbol && b.side === line.side);
       if (idx >= 0) {
         const next = [...s.basket];
@@ -89,6 +90,7 @@ export const useTradingStore = create<State>((set, get) => ({
     for (const line of s.basket) {
       const a = getAsset(line.symbol);
       if (!a) continue;
+      if (a.currency === "PTS") return { ok: false, reason: `${line.symbol} is a benchmark index and cannot be traded directly` };
       const px = line.type === "Limit" && line.limitPrice ? line.limitPrice : a.price;
       const notional = px * line.qty;
       const fee = +(notional * s.feeRate).toFixed(2);

@@ -18,6 +18,7 @@ from pyspark.sql import functions as F
 from spark.lib.aggregations import weighted_population_volatility
 from spark.lib.quality import validate_and_normalize
 from spark.jobs.batch.portfolio_batch import build_portfolio_analytics
+from spark.lib.currency import CurrencySettings, normalize_market_currency
 
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 _SECRET_CONFIG_KEY = re.compile(
@@ -97,6 +98,8 @@ def build_market_analytics(
         raise ValueError("rolling_rows must be at least 2")
 
     quotes = silver.filter(F.col("event_type") == "market_quote")
+    if "currency" not in quotes.columns:
+        quotes = quotes.withColumn("currency", F.get_json_object("payload_json", "$.currency"))
     ordered = Window.partitionBy("asset_symbol").orderBy("event_time", "event_id")
     rolling = ordered.rowsBetween(-(rolling_rows - 1), Window.currentRow)
     rolling_price_stddev = F.stddev_samp("close_price").over(rolling)
@@ -138,12 +141,16 @@ def build_market_analytics(
         .withColumn("drawdown", F.col("close_price") / F.col("running_peak") - F.lit(1.0))
         .withColumn(
             "rolling_return_volume_correlation",
-            F.corr("simple_return", "volume_change").over(rolling),
+            F.try_divide(
+                F.covar_pop("simple_return", "volume_change").over(rolling),
+                F.sqrt(F.var_pop("simple_return").over(rolling) * F.var_pop("volume_change").over(rolling)),
+            ),
         )
     )
     time_series = with_returns.drop("_previous_close", "_previous_volume", "_volume_weight")
 
     daily_base = time_series.groupBy("event_date", "asset_symbol").agg(
+        F.max_by("currency", F.struct("event_time", "event_id")).alias("currency"),
         F.count(F.lit(1)).alias("quote_count"),
         F.min_by("close_price", F.struct("event_time", "event_id")).alias("open_price"),
         F.max("close_price").alias("high_price"),
@@ -188,12 +195,14 @@ def build_market_analytics(
         .drop("_weight_sum", "_weighted_return_sum", "_weighted_squared_return_sum")
     )
     rollup = daily.rollup("event_date", "asset_symbol").agg(
+        F.when(F.size(F.collect_set("currency")) == 1, F.first("currency")).otherwise(F.lit("MIX")).alias("currency"),
         F.grouping_id("event_date", "asset_symbol").alias("grouping_level"),
         F.sum("quote_count").alias("quote_count"),
         F.avg("average_return").alias("average_return"),
         F.avg("weighted_volatility").alias("weighted_volatility"),
     )
     cube = daily.cube("event_date", "asset_symbol").agg(
+        F.when(F.size(F.collect_set("currency")) == 1, F.first("currency")).otherwise(F.lit("MIX")).alias("currency"),
         F.grouping_id("event_date", "asset_symbol").alias("grouping_level"),
         F.sum("quote_count").alias("quote_count"),
         F.avg("average_return").alias("average_return"),
@@ -206,13 +215,14 @@ def build_market_analytics(
             if row["source"] is not None
         ]
     source_pivot = (
-        quotes.groupBy("event_date")
+        quotes.groupBy("event_date", "currency")
         .pivot("source", source_pivot_values)
         .agg(F.avg("close_price"))
     )
     unpivot = daily.selectExpr(
         "event_date",
         "asset_symbol",
+        "currency",
         "stack(6, "
         "'average_return', average_return, "
         "'weighted_volatility', weighted_volatility, "
@@ -244,6 +254,9 @@ def run_batch(
     start_date: date | None = None,
     end_date: date | None = None,
     config: dict[str, Any] | None = None,
+    currency_settings: CurrencySettings | None = None,
+    mongo_uri: str | None = None,
+    mongo_database: str = "finsight",
 ) -> dict[str, Any]:
     """Rebuild this run's Silver and Gold Parquet outputs and metadata."""
     if not RUN_ID_PATTERN.fullmatch(run_id):
@@ -252,10 +265,16 @@ def run_batch(
         raise ValueError("start_date must not be after end_date")
     _reject_uri_credentials(bronze_path, "bronze_path")
     _reject_uri_credentials(output_root, "output_root")
+    if mongo_uri and (start_date is not None or end_date is not None):
+        raise ValueError("Publishing global batch cutoffs requires the full Bronze history")
+    snapshot_at = datetime.now(UTC)
+    currency_settings = currency_settings or CurrencySettings()
 
     spark.conf.set("spark.sql.session.timeZone", "UTC")
     bronze = spark.read.parquet(bronze_path)
     bronze = _filter_bronze_date_range(bronze, start_date, end_date)
+    from spark.lib.market_policy import real_market_events
+    bronze = real_market_events(bronze)
 
     known_symbols = config.get("known_asset_symbols") if config else None
     if known_symbols is not None and (
@@ -267,6 +286,7 @@ def run_batch(
     if isinstance(rolling_rows, bool) or not isinstance(rolling_rows, int):
         raise ValueError("configuration market_rolling_rows must be an integer")
     silver, rejected = validate_and_normalize(bronze, known_symbols=known_symbols)
+    silver = normalize_market_currency(silver, currency_settings)
     silver = silver.persist()
     try:
         silver_count = silver.count()
@@ -293,7 +313,12 @@ def run_batch(
 
         outputs = build_market_analytics(silver, rolling_rows=rolling_rows)
         portfolio_outputs = build_portfolio_analytics(silver)
-        outputs.update(portfolio_outputs)
+        outputs.update({name: frame.withColumn("currency", F.lit("VND")) for name, frame in portfolio_outputs.items()})
+        serving_frames = {}
+        if mongo_uri:
+            from serving.batch_publish import build_serving_frames
+            serving_frames = build_serving_frames(silver, portfolio_outputs)
+            outputs.update(serving_frames)
         output_paths: dict[str, str] = {}
         for name, frame in outputs.items():
             path = f"{output_root.rstrip('/')}/gold/{name}/run_id={run_id}"
@@ -302,9 +327,20 @@ def run_batch(
             ).parquet(path)
             output_paths[name] = path
 
+        serving = None
+        if mongo_uri:
+            from serving.batch_publish import publish_gold
+            serving = publish_gold(
+                silver, serving_frames, mongo_uri=mongo_uri, database=mongo_database,
+                run_id=run_id, snapshot_at=snapshot_at,
+                currency_metadata=currency_settings.metadata(),
+            )
+
         partitions = [
             row.asDict()
-            for row in bronze.select("event_type", "event_date").distinct().collect()
+            for row in bronze.select(
+                "event_type", F.col("event_date").cast("string").alias("event_date")
+            ).distinct().collect()
         ]
         metadata = {
             "run_id": run_id,
@@ -325,6 +361,8 @@ def run_batch(
             "silver_path": silver_path,
             "rejected_path": rejected_path,
             "output_paths": output_paths,
+            "currency_normalization": currency_settings.metadata(),
+            "serving": serving,
         }
         metadata_path = f"{output_root.rstrip('/')}/_runs/{run_id}"
         spark.createDataFrame([(json.dumps(metadata, sort_keys=True),)], ["value"]).write.mode(
@@ -343,10 +381,15 @@ def main() -> None:
     parser.add_argument("--start-date", help="Inclusive ISO date")
     parser.add_argument("--end-date", help="Inclusive ISO date")
     parser.add_argument("--config", help="Optional JSON object recorded as run configuration")
+    parser.add_argument("--publish-mongo", action="store_true", help="Publish Gold serving views to MongoDB after writes succeed")
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text(encoding="utf-8")) if args.config else {}
     if not isinstance(config, dict):
         raise ValueError("config file must contain a JSON object")
+    publish_mongo = args.publish_mongo or os.environ.get("BATCH_PUBLISH_MONGO", "").lower() == "true"
+    mongo_uri = os.environ.get("MONGO_URI") if publish_mongo else None
+    if publish_mongo and not mongo_uri:
+        raise ValueError("MONGO_URI is required to publish Gold")
     builder = (
         SparkSession.builder.appName(f"finsight-batch-{args.run_id}")
         .config("spark.sql.session.timeZone", "UTC")
@@ -366,6 +409,9 @@ def main() -> None:
             start_date=_parse_date(args.start_date),
             end_date=_parse_date(args.end_date),
             config=config,
+            currency_settings=CurrencySettings.from_env(),
+            mongo_uri=mongo_uri,
+            mongo_database=os.environ.get("MONGO_DATABASE", "finsight"),
         )
         print(json.dumps(result, sort_keys=True))
     finally:

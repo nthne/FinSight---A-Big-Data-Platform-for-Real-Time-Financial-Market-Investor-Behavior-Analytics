@@ -17,11 +17,11 @@ import {
   Bar,
   ComposedChart,
 } from "recharts";
-import { getAsset, priceHistory, ASSETS } from "@/lib/market";
+import { getAsset, ASSETS } from "@/lib/market";
 import type { MarketHistoryPoint } from "@/lib/market";
 import { loadMarketPriceHistory } from "@/lib/market-sync";
 import { useTradingStore } from "@/lib/store";
-import { DISPLAY_CURRENCY, formatVnd } from "@/lib/currency";
+import { formatMarketPrice, formatVnd } from "@/lib/currency";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -106,6 +106,7 @@ function AssetDetail() {
   const pos = positions.find((p) => p.symbol === asset.symbol);
 
   function add(side: "buy" | "sell") {
+    if (asset!.currency === "PTS") return toast.error("Index benchmarks are view only");
     if (qty <= 0) return toast.error("Quantity must be greater than zero");
     addToBasket({ symbol: asset!.symbol, side, qty, type: "Market" });
     toast.success(`Added ${side} ${qty} ${asset!.symbol} to basket`);
@@ -131,7 +132,7 @@ function AssetDetail() {
             <Card className="p-5">
               <div className="flex flex-wrap items-baseline gap-3 mb-4">
                 <span className="font-mono num text-4xl font-semibold">
-                  {formatVnd(asset.price, asset.price >= 1000 ? 0 : 2)}
+                  {formatMarketPrice(asset.price, asset.currency, asset.currency === "PTS" || asset.price < 1000 ? 2 : 0)}
                 </span>
                 <span
                   className={`text-sm font-mono inline-flex items-center ${asset.change >= 0 ? "text-success" : "text-destructive"}`}
@@ -144,7 +145,7 @@ function AssetDetail() {
                   {asset.change >= 0 ? "+" : ""}
                   {asset.change}%
                 </span>
-                <span className="text-xs text-muted-foreground">{DISPLAY_CURRENCY}</span>
+                <span className="text-xs text-muted-foreground">{asset.currency === "PTS" ? "Index points" : asset.currency}</span>
               </div>
               <div className="h-72 -ml-5">
                 {data.length > 0 ? (
@@ -297,11 +298,11 @@ function AssetDetail() {
                   <div className="grid grid-cols-2 gap-4">
                     <Stat
                       k="Realised vol (30d)"
-                      v={`${(20 + (asset.beta ?? 1) * 8).toFixed(1)}%`}
+                      v="Unavailable"
                     />
                     <Stat
                       k="Avg holding (peers)"
-                      v={asset.class === "Crypto" ? "5.4 days" : "23 days"}
+                      v="Unavailable"
                     />
                   </div>
                 </TabsContent>
@@ -339,7 +340,7 @@ function AssetDetail() {
                         </td>
                         <td className="text-muted-foreground">{p.name}</td>
                         <td className="font-mono num">
-                          {formatVnd(p.price, p.price >= 1000 ? 0 : 2)}
+                          {formatMarketPrice(p.price, p.currency, p.currency === "PTS" || p.price < 1000 ? 2 : 0)}
                         </td>
                         <td
                           className={`font-mono num text-right pr-5 ${p.change >= 0 ? "text-success" : "text-destructive"}`}
@@ -396,16 +397,16 @@ function AssetDetail() {
               <h3 className="font-serif text-base font-semibold mb-2">Quote</h3>
               <div className="flex items-baseline justify-between text-sm">
                 <span className="text-muted-foreground">Bid</span>
-                <span className="font-mono num">{formatVnd(asset.price - 0.04, 2)}</span>
+                <span className="font-mono num">Unavailable</span>
               </div>
               <div className="flex items-baseline justify-between text-sm">
                 <span className="text-muted-foreground">Ask</span>
-                <span className="font-mono num">{formatVnd(asset.price + 0.04, 2)}</span>
+                <span className="font-mono num">Unavailable</span>
               </div>
               <div className="flex items-baseline justify-between text-sm pt-2 border-t mt-2">
                 <span className="text-muted-foreground">Spread</span>
                 <Badge variant="secondary" className="font-mono">
-                  {formatVnd(0.08, 2)}
+                  Unavailable
                 </Badge>
               </div>
             </Card>

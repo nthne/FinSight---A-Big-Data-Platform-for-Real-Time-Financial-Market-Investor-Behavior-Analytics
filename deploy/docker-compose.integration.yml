@@ -56,8 +56,8 @@ services:
       - "18080:8080"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      INGESTION_GATEWAY_TOKEN: local-integration-token
-      KNOWN_ASSET_SYMBOLS: AAPL,TSLA,MSFT,BTC,GOLD
+      INGESTION_GATEWAY_TOKEN: ${INGESTION_GATEWAY_TOKEN:-local-integration-token}
+      KNOWN_ASSET_SYMBOLS: ${KNOWN_ASSET_SYMBOLS:-AAPL,TSLA,MSFT,BTC,GOLD}
     depends_on:
       kafka:
         condition: service_healthy
@@ -66,6 +66,37 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  market-collector:
+    build:
+      context: ..
+      dockerfile: containers/collector/Dockerfile
+    image: finsight-collector:dev
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
+      INGESTION_GATEWAY_URL: http://ingestion:8080
+      INGESTION_GATEWAY_TOKEN: ${INGESTION_GATEWAY_TOKEN:-local-integration-token}
+      USD_VND_RATE: ${USD_VND_RATE:-}
+      USD_VND_RATE_DATE: ${USD_VND_RATE_DATE:-}
+      USD_VND_RATE_SOURCE: ${USD_VND_RATE_SOURCE:-}
+      MARKET_COLLECTION_INTERVAL_SECONDS: ${MARKET_COLLECTION_INTERVAL_SECONDS:-300}
+      MARKET_COLLECTOR_STATE_DIR: /app/state
+    volumes:
+      - market-collector-state:/app/state
+    depends_on:
+      ingestion:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "ingestion/collectors/healthcheck.mjs"]
+      start_period: 45s
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   topic-init:
     image: finsight-ingestion:dev
@@ -105,7 +136,7 @@ services:
       BRONZE_BASE_URI: s3://fin-sight
       BRONZE_CONSUMER_GROUP: finsight-bronze-v1
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      KNOWN_ASSET_SYMBOLS: AAPL,TSLA,MSFT,BTC,GOLD
+      KNOWN_ASSET_SYMBOLS: ${KNOWN_ASSET_SYMBOLS:-AAPL,TSLA,MSFT,BTC,GOLD}
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: finsight-local
       MINIO_SECRET_KEY: finsight-local-secret
@@ -118,3 +149,4 @@ services:
 volumes:
   kafka-data:
   minio-data:
+  market-collector-state:

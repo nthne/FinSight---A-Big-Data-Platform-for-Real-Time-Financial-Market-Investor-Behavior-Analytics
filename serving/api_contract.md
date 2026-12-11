@@ -19,11 +19,11 @@ Created by `python -m serving.mongo_setup` (or `mongosh serving/mongo_schema.js`
 | Collection | Written by | `_id` | Purpose |
 | --- | --- | --- | --- |
 | `asset_time_series_summary` | C (speed), B (batch) | `<layer>\|mkt\|<SYMBOL>\|<granularity>\|<window_start>` | OHLC of `close_price`, moving average, rolling volatility per window; `volume` is the last provider-reported volume in the window (cumulative session or 24-hour volume, never summed) |
-| `latest_market_metrics` | C | `<SYMBOL>` | Latest quote per asset; never overwritten by an older quote |
+| `latest_market_metrics` | C (speed) + B (batch recovery) | `<SYMBOL>` | Latest quote per asset, including delayed/closed-market quotes from batch; never overwritten by an older quote. `currency=PTS` means index points, with no FX conversion. |
 | `user_activity_windows` | C (speed), B (batch) | `<layer>\|usr\|<user_id>\|<granularity>\|<window_start>` | Trading/behaviour activity per user and window (executed trades only) |
 | `user_sessions` | C | `speed\|ses\|<user_id>\|<session_start>` | Activity sessions (15-minute inactivity gap) |
 | `portfolio_risk_views` | B | defined by B | Drawdown, concentration, risk per user |
-| `investor_behavior_segments` | B | defined by B | KMeans segment per user |
+| `investor_behavior_segments` | B | `behavior\|<user_id>` for local rules | Educational pattern per user; `model_version`/`segment_method` distinguish descriptive rules from separately trained MLlib models |
 | `pipeline_quality_metrics` | C, A, B | `<kind>\|<query>\|<run_id>\|<batch_id>` | Stream progress, gate counters, sink counters |
 | `lambda_state` | B publishes, C reads | `<dataset>`: `market:<granularity>` for `asset_time_series_summary`, `user_activity:<granularity>` for `user_activity_windows` | Batch cutoff per dataset |
 | `stream_state` | C | `lateness\|<query>\|<run_id>\|<group>` | Internal: late-event high-water marks |
@@ -125,6 +125,16 @@ Errors use `{ "error": { "code": "UNAUTHORIZED", "message": "..." } }`: 400 `INV
 - Invalid events go to `<DIAGNOSTICS_ROOT>/dead_letter/` with one of the error codes in `spark/lib/envelope.py`. The gateway already rejects them before Kafka, so this path only catches producer bugs.
 
 **Person B (batch):** write batch windows with `serving.mongo_sink.MongoUpsertWriter(layer="batch")` (or the same document shape), use the granularity labels above and the same `close_price` / last-volume semantics, then call `publish_batch_cutoff` with dataset `market:<granularity>` or `user_activity:<granularity>`. A published cutoff promises that batch documents exist for **every** window (all symbols / all users) ending at or before it; speed documents before the cutoff are no longer served. `portfolio_risk_views` and `investor_behavior_segments` are read by `user_id` (the `usr_` pseudonym) and newest `computed_at`.
+
+The local runner implements this boundary in `serving/batch_publish.py`.
+`market_batch --publish-mongo` first writes VND Gold, then upserts closed
+`1m`, `5m_rolling`, `1d` market and `5m`, `1d` activity windows, risk views and
+educational rules. Cutoffs are rounded down from the newest event time for
+each family and are published only after every serving write succeeds.
+Stable IDs make retries idempotent; `batch_snapshot_at` guards prevent an older
+run from overwriting a newer view. Publishing with a date-limited Bronze input
+is rejected because it cannot establish coverage for a global cutoff.
+`fx_reference` and run metadata identify the configured rate/date/source.
 
 **Person D (platform/UI):** use `fetchAnalytics` from `src/lib/analytics.ts` with the user's Supabase access token, show `meta.freshness.stale` and `provisional` points as such, and keep `meta.disclaimer` visible. The API uses the official `mongodb` driver (added to `package.json`); `npm run build` produces a Node server bundle that imports it, which is the assumed Kubernetes target. Whether it runs inside Cloudflare Workers (`wrangler.jsonc`) has not been verified. `package-lock.json` was already out of sync with `package.json` on `main` (`npm ci` fails on missing `workerd` entries), so it was not regenerated in this change.
 

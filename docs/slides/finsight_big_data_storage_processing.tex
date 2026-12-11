@@ -1,0 +1,417 @@
+\documentclass[aspectratio=169,12pt]{beamer}
+
+\usepackage{fontspec}
+\setsansfont{DejaVu Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\definecolor{ink}{HTML}{0B1220}
+\definecolor{panel}{HTML}{142238}
+\definecolor{panel2}{HTML}{1B2E4A}
+\definecolor{cyan}{HTML}{45D9E8}
+\definecolor{amber}{HTML}{FFC857}
+\definecolor{mint}{HTML}{7BE0B2}
+\definecolor{red}{HTML}{FF7B89}
+\definecolor{muted}{HTML}{A8B5C7}
+\definecolor{whiteish}{HTML}{F3F6FA}
+
+\setbeamercolor{background canvas}{bg=ink}
+\setbeamercolor{normal text}{fg=whiteish,bg=ink}
+\setbeamercolor{frametitle}{fg=whiteish,bg=ink}
+\setbeamercolor{structure}{fg=cyan}
+\setbeamercolor{itemize item}{fg=cyan}
+\setbeamercolor{itemize subitem}{fg=amber}
+\setbeamercolor{block body}{fg=whiteish,bg=panel}
+\setbeamercolor{author in head/foot}{fg=muted}
+\setbeamercolor{date in head/foot}{fg=muted}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\raisebox{0.15ex}{\scriptsize\textbullet}}
+\setbeamertemplate{itemize subitem}{\raisebox{0.15ex}{\tiny\textbullet}}
+\setbeamertemplate{frametitle}{%
+  \vspace{0.25cm}%
+  \hspace{0.45cm}%
+  \begin{beamercolorbox}[wd=\dimexpr\paperwidth-0.9cm\relax,ht=0.82cm,dp=0.08cm]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle\par
+    \vspace{-0.15cm}\color{cyan}\rule{1.3cm}{1.2pt}\hspace{0.12cm}\color{amber}\rule{0.32cm}{1.2pt}
+  \end{beamercolorbox}%
+}
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.78\paperwidth,ht=0.36cm,dp=0.12cm,leftskip=0.45cm]{author in head/foot}%
+      \scriptsize FinSight \hspace{0.15cm} $\cdot$ \hspace{0.15cm} Big Data Storage and Processing
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.22\paperwidth,ht=0.36cm,dp=0.12cm,rightskip=0.45cm plus1fil]{date in head/foot}%
+      \scriptsize\insertframenumber/\inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+}
+
+\setbeamerfont{title}{size=\fontsize{38}{44}\selectfont,series=\bfseries}
+\setbeamerfont{subtitle}{size=\fontsize{17}{21}\selectfont}
+\setbeamerfont{frametitle}{size=\fontsize{25}{29}\selectfont,series=\bfseries}
+\setbeamerfont{normal text}{size=\fontsize{13}{16}\selectfont}
+
+\newcommand{\code}[1]{\texttt{\footnotesize #1}}
+\newcommand{\labeltext}[1]{{\color{cyan}\bfseries #1}}
+\newcommand{\note}[1]{{\color{muted}\scriptsize #1}}
+
+\tikzset{
+  flow/.style={-{Latex[length=2.3mm]},line width=0.9pt,draw=cyan!85},
+  nodebox/.style={rounded corners=2pt,draw=cyan!65,fill=panel2,minimum height=0.78cm,align=center,text=whiteish,font=\scriptsize,inner sep=5pt},
+  storebox/.style={rounded corners=2pt,draw=amber!75,fill=panel2,minimum height=0.78cm,align=center,text=whiteish,font=\scriptsize,inner sep=5pt},
+}
+
+\title{FinSight}
+\subtitle{Big Data architecture for financial analytics}
+\author{Project overview}
+\date{2026}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[cyan!12] (current page.north east) -- ++(-4.0cm,0) -- ++(0,-\paperheight) -- cycle;
+    \fill[amber!15] (current page.south east) -- ++(-2.4cm,0) -- ++(0,\paperheight) -- cycle;
+    \draw[cyan!70,line width=1.8pt] ([xshift=-4.0cm]current page.north east) -- ([xshift=-4.0cm]current page.south east);
+    \draw[amber!80,line width=1.8pt] ([xshift=-2.4cm]current page.north east) -- ([xshift=-2.4cm]current page.south east);
+    \node[anchor=south west,text=cyan,font=\scriptsize\bfseries] at ([xshift=0.65cm,yshift=1.95cm]current page.south west) {KAFKA  ·  SPARK  ·  MINIO  ·  MONGODB  ·  KUBERNETES};
+  \end{tikzpicture}
+  \vspace{1.1cm}
+  {\usebeamerfont{title}\color{whiteish}\inserttitle\par}
+  \vspace{0.18cm}
+  {\usebeamerfont{subtitle}\color{muted}\insertsubtitle\par}
+  \vfill
+  {\color{amber}\rule{1.6cm}{1.8pt}}\hspace{0.14cm}{\color{cyan}\rule{0.4cm}{1.8pt}}\par
+  \vspace{0.18cm}
+  {\color{muted}\small\insertdate}
+\end{frame}
+
+\begin{frame}{Project at a glance}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.31\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.28cm]{block body}
+        \labeltext{Inputs}\par\vspace{0.12cm}
+        Market quotes\par
+        Simulated trades\par
+        User actions\par
+        Portfolio snapshots
+      \end{beamercolorbox}
+    \column{0.31\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.28cm]{block body}
+        \labeltext{Analytics}\par\vspace{0.12cm}
+        Market time series\par
+        Portfolio risk\par
+        Behavioral signals\par
+        User activity
+      \end{beamercolorbox}
+    \column{0.31\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.28cm]{block body}
+        \labeltext{Product}\par\vspace{0.12cm}
+        React dashboard\par
+        Auth with Supabase\par
+        MongoDB read models\par
+        Educational use only
+      \end{beamercolorbox}
+  \end{columns}
+  \vfill
+  \centering
+  {\color{amber}\Large\bfseries A replayable data platform for financial learning}
+\end{frame}
+
+\begin{frame}{Why Big Data?}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.31\textwidth}
+      {\color{cyan}\fontsize{34}{38}\selectfont\bfseries V}\par
+      \labeltext{Volume}\par\vspace{0.12cm}
+      Large historical event replays.
+    \column{0.31\textwidth}
+      {\color{amber}\fontsize{34}{38}\selectfont\bfseries V}\par
+      \labeltext{Velocity}\par\vspace{0.12cm}
+      Quotes and actions arrive continuously.
+    \column{0.31\textwidth}
+      {\color{mint}\fontsize{34}{38}\selectfont\bfseries V}\par
+      \labeltext{Variety}\par\vspace{0.12cm}
+      Provider data, trades and behavior events.
+  \end{columns}
+  \vfill
+  \begin{beamercolorbox}[wd=\textwidth,sep=0.28cm]{block body}
+    \centering\color{whiteish}\large
+    The architecture separates ingestion, processing, storage and serving.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Lambda architecture}
+  \centering
+  \resizebox{0.98\textwidth}{!}{%
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \node[nodebox,minimum width=1.75cm] (sources) at (0,1.5) {Sources};
+      \node[nodebox,minimum width=1.8cm] (prod) at (2.25,1.5) {Producers\\+ contract};
+      \node[storebox,minimum width=1.8cm] (kafka) at (4.5,1.5) {Kafka\\topics};
+      \node[storebox,minimum width=1.9cm] (bronze) at (6.8,0.1) {Bronze\\Parquet};
+      \node[nodebox,minimum width=1.9cm] (batch) at (9.2,0.1) {Spark\\batch};
+      \node[nodebox,minimum width=1.9cm] (stream) at (6.8,-1.5) {Spark\\streaming};
+      \node[storebox,minimum width=1.9cm] (gold) at (9.2,-1.5) {Gold +\\checkpoints};
+      \node[storebox,minimum width=1.9cm] (mongo) at (11.6,-0.7) {MongoDB\\serving};
+      \node[nodebox,minimum width=1.75cm] (api) at (13.9,-0.7) {API +\\dashboard};
+
+      \draw[flow] (sources) -- (prod);
+      \draw[flow] (prod) -- (kafka);
+      \draw[flow] (kafka) -- (bronze);
+      \draw[flow] (bronze) -- (batch);
+      \draw[flow] (kafka) -- (stream);
+      \draw[flow] (stream) -- (gold);
+      \draw[flow] (batch) -- (mongo);
+      \draw[flow] (gold) -- (mongo);
+      \draw[flow] (mongo) -- (api);
+    \end{tikzpicture}%
+  }
+  \vfill
+  \note{Lambda = historical batch layer + near-real-time speed layer.}
+\end{frame}
+
+\begin{frame}{Ingestion and event contract}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \labeltext{Every event carries}
+      \vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{0.1cm}
+        \item Stable \code{event\_id}
+        \item Versioned \code{event\_type}
+        \item UTC \code{event\_time}
+        \item Source and typed payload
+        \item Pseudonymous \code{user\_id}
+      \end{itemize}
+    \column{0.47\textwidth}
+      \labeltext{Kafka topics}
+      \vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{0.1cm}
+        \item \code{market-quotes} by asset symbol
+        \item \code{trades} by user ID
+        \item \code{user-actions} by user ID
+        \item \code{portfolio-snapshots} by user ID
+        \item Invalid records go to DLQ
+      \end{itemize}
+  \end{columns}
+  \vfill
+  \begin{beamercolorbox}[wd=\textwidth,sep=0.24cm]{block body}
+    \centering\color{amber}\bfseries Validate \quad $\rightarrow$ \quad Normalize \quad $\rightarrow$ \quad Publish
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Storage layout}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.31\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.28cm]{block body}
+        {\color{amber}\Large\bfseries Bronze}\par\vspace{0.12cm}
+        Raw envelope\par
+        Snappy Parquet\par
+        Replay and audit
+      \end{beamercolorbox}
+    \column{0.31\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.28cm]{block body}
+        {\color{cyan}\Large\bfseries Silver}\par\vspace{0.12cm}
+        Typed records\par
+        Deduplicated events\par
+        Quality rejects separated
+      \end{beamercolorbox}
+    \column{0.31\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.28cm]{block body}
+        {\color{mint}\Large\bfseries Gold}\par\vspace{0.12cm}
+        Aggregated metrics\par
+        Risk and behavior features\par
+        Serving-ready outputs
+      \end{beamercolorbox}
+  \end{columns}
+  \vfill
+  \begin{beamercolorbox}[wd=\textwidth,sep=0.23cm]{block body}
+    \centering\code{s3a://fin-sight/bronze/event\_type=.../event\_date=...}
+    \vspace{0.08cm}\par
+    \centering\note{Partition by event type and date. Do not partition by user or symbol.}
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Speed layer: event-time streaming}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \labeltext{Structured Streaming}\par\vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{0.1cm}
+        \item Trigger: 10 seconds
+        \item Market windows: 1 minute and 5 minutes
+        \item User activity: 5 minutes
+        \item Watermark: 10 minutes
+        \item Deduplication by event ID
+      \end{itemize}
+    \column{0.47\textwidth}
+      \labeltext{Late data policy}\par\vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{0.1cm}
+        \item On-time events update windows
+        \item Late but valid events are counted
+        \item Too-late events go to diagnostics
+        \item Batch later restores completeness
+      \end{itemize}
+  \end{columns}
+  \vfill
+  \begin{tikzpicture}[x=0.62cm,y=1cm]
+    \draw[whiteish!55] (0,0) -- (20,0);
+    \foreach \x/\t in {0/10:00,5/10:05,10/10:10,15/10:15,20/10:20}
+      \draw[whiteish!55] (\x,0.08) -- (\x,-0.08) node[below=0.12cm,font=\scriptsize,text=muted]{\t};
+    \fill[mint] (7,0) circle (2.5pt);
+    \node[above=0.15cm,font=\scriptsize,text=mint] at (7,0) {accepted late};
+    \fill[red] (3,0) circle (2.5pt);
+    \node[below=0.28cm,font=\scriptsize,text=red] at (3,0) {too late};
+    \fill[amber] (15,0) circle (2.5pt);
+    \node[above=0.15cm,font=\scriptsize,text=amber] at (15,0) {on time};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Batch layer: historical analytics}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.44\textwidth}
+      \begin{tikzpicture}[node distance=0.42cm]
+        \node[nodebox,minimum width=3.5cm] (b1) {Bronze Parquet};
+        \node[nodebox,minimum width=3.5cm,below=of b1] (b2) {Quality gate};
+        \node[nodebox,minimum width=3.5cm,below=of b2] (b3) {Silver datasets};
+        \node[storebox,minimum width=3.5cm,below=of b3] (b4) {Gold analytics};
+        \draw[flow] (b1) -- (b2);
+        \draw[flow] (b2) -- (b3);
+        \draw[flow] (b3) -- (b4);
+      \end{tikzpicture}
+    \column{0.5\textwidth}
+      \labeltext{Course topics}\par\vspace{0.1cm}
+      \begin{itemize}\setlength{\itemsep}{0.1cm}
+        \item Rolling returns, volatility and drawdown
+        \item Rollup, cube and pivot aggregations
+        \item Broadcast join for small dimensions
+        \item Sort-merge join for large facts
+        \item AQE, pruning and caching experiments
+      \end{itemize}
+      \vfill
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.2cm]{block body}
+        \centering\color{amber}\bfseries Current status: batch evidence is still pending.
+      \end{beamercolorbox}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Lambda reconciliation and serving}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.57\textwidth}
+      \begin{tikzpicture}[x=0.7cm,y=1cm]
+        \draw[whiteish!55] (0,0) -- (15,0);
+        \draw[amber,line width=12pt,opacity=0.82] (0,0.25) -- (8.7,0.25);
+        \draw[cyan,line width=12pt,opacity=0.82] (8.7,0.25) -- (15,0.25);
+        \node[font=\scriptsize\bfseries,text=ink] at (4.35,0.25) {BATCH};
+        \node[font=\scriptsize\bfseries,text=ink] at (11.85,0.25) {SPEED};
+        \draw[whiteish,dashed] (8.7,-0.35) -- (8.7,0.78);
+        \node[above=0.18cm,font=\scriptsize,text=whiteish] at (8.7,0.7) {cutoff T};
+        \node[below=0.45cm,font=\scriptsize,text=muted] at (4.35,0) {complete history};
+        \node[below=0.45cm,font=\scriptsize,text=muted] at (11.85,0) {fresh metrics};
+      \end{tikzpicture}
+      \vspace{0.35cm}
+      \centering\note{Each time window comes from exactly one layer.}
+    \column{0.36\textwidth}
+      \labeltext{MongoDB read models}\par\vspace{0.1cm}
+      \begin{itemize}\setlength{\itemsep}{0.1cm}
+        \item Deterministic document keys
+        \item Idempotent upserts
+        \item Fast dashboard queries
+        \item Authenticated TanStack API
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Reliability and observability}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \labeltext{Reliability}\par\vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{0.12cm}
+        \item Kafka offsets and Spark state checkpoints
+        \item At-least-once micro-batches
+        \item Idempotent MongoDB sink
+        \item Replay-safe event IDs
+      \end{itemize}
+    \column{0.47\textwidth}
+      \labeltext{Monitoring}\par\vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{0.12cm}
+        \item Kafka lag and ingestion errors
+        \item Watermark and state size
+        \item Late, invalid and duplicate events
+        \item API and MongoDB health
+      \end{itemize}
+  \end{columns}
+  \vfill
+  \begin{beamercolorbox}[wd=\textwidth,sep=0.25cm]{block body}
+    \centering\color{amber}\bfseries Kubernetes provides service discovery, persistent volumes and restart behavior.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Big Data concepts in FinSight}
+  \small
+  \begin{tabularx}{\textwidth}{>{\color{cyan}\bfseries}p{0.24\textwidth} X}
+    \toprule
+    Concept & FinSight implementation \\
+    \midrule
+    Durable log & Kafka topics, offsets and replay \\
+    Distributed storage & MinIO / S3A with Parquet \\
+    Partitioning & Kafka keys and date-based paths \\
+    Event-time semantics & Windows, watermarks and late-event policy \\
+    Stateful processing & Spark checkpoints and state \\
+    NoSQL serving & MongoDB analytical read models \\
+    Fault tolerance & Replay, idempotency and reconciliation \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{Current status}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.25cm]{block body}
+        {\color{mint}\Large\bfseries Verified locally}\par\vspace{0.14cm}
+        Kafka to Bronze\par
+        Streaming semantics\par
+        Idempotent serving\par
+        API authorization
+      \end{beamercolorbox}
+    \column{0.47\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.25cm]{block body}
+        {\color{amber}\Large\bfseries Remaining gates}\par\vspace{0.14cm}
+        Complete batch analytics\par
+        MLlib and GraphFrames evidence\par
+        End-to-end 1M replay measurement\par
+        Full Kubernetes runtime proof
+      \end{beamercolorbox}
+  \end{columns}
+  \vfill
+  \centering\note{The repository distinguishes source implementation from measured distributed evidence.}
+\end{frame}
+
+\begin{frame}{Key takeaways}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.58\textwidth}
+      \begin{itemize}\setlength{\itemsep}{0.16cm}
+        \item Kafka decouples producers from consumers.
+        \item Parquet preserves replayable analytical history.
+        \item Spark handles both batch and streaming workloads.
+        \item MongoDB serves low-latency dashboard views.
+        \item Lambda balances freshness and completeness.
+      \end{itemize}
+    \column{0.34\textwidth}
+      \begin{beamercolorbox}[wd=\linewidth,sep=0.28cm]{block body}
+        \centering
+        {\color{amber}\Large\bfseries One event}\par\vspace{0.1cm}
+        \color{muted}\small source\par
+        \color{cyan}\small processing\par
+        \color{mint}\small serving\par
+        \vspace{0.1cm}
+        \color{whiteish}\bfseries measurable end to end
+      \end{beamercolorbox}
+  \end{columns}
+\end{frame}
+
+\end{document}

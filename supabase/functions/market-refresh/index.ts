@@ -76,7 +76,6 @@ Deno.serve(async (request) => {
       ...(includeQuotes ? await fetchYahooPrices(activeAssets) : []),
       ...(includeBackfill ? await fetchStooqPrices(activeAssets) : []),
       ...(await fetchCoinGeckoPrices(activeAssets)),
-      ...buildSimulatedIndexPrices(activeAssets),
       ...(includeBackfill ? await fetchAlphaVantagePrices(activeAssets, true) : []),
     ];
     const bySymbol = new Map(activeAssets.map((asset) => [asset.symbol, asset]));
@@ -321,7 +320,7 @@ function convertUsdQuoteToVnd(
 }
 
 function shouldConvertUsdQuote(asset: MarketAsset): boolean {
-  if (asset.data_source === "simulated_index") return false;
+  if (asset.currency === "PTS") return false;
   if (asset.provider_symbol?.startsWith("^")) return false;
   if (asset.provider_symbol?.endsWith(".VN")) return false;
   if (asset.exchange === "HOSE" || asset.exchange === "HNX" || asset.exchange === "UPCOM") {
@@ -488,18 +487,6 @@ function buildAlphaVantageHistory(json: unknown): HistoricalPrice[] {
     }))
     .filter((point): point is HistoricalPrice => point.close != null)
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-}
-
-function buildSimulatedIndexPrices(assets: MarketAsset[]): ProviderPrice[] {
-  const now = Date.now();
-  return assets
-    .filter((asset) => asset.data_source === "simulated_index")
-    .map((asset) => ({
-      symbol: asset.symbol,
-      close: +(100 + Math.sin(now / 8.64e7) * 1.5).toFixed(2),
-      source: "simulated_index",
-      volume: null,
-    }));
 }
 
 function delay(ms: number) {
