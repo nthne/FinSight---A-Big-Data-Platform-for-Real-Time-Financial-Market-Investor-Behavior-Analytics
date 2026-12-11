@@ -12,10 +12,17 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from pyspark.sql import DataFrame, SparkSession, Window
+from pyspark.sql import Column, DataFrame, SparkSession, Window
+from pyspark.sql.window import WindowSpec
 from pyspark.sql import functions as F
 
 from spark.lib.aggregations import weighted_population_volatility
+from spark.lib.preprocessing import (
+    OutlierPolicy,
+    build_quality_report,
+    fill_daily_gaps,
+    flag_price_outliers,
+)
 from spark.lib.quality import validate_and_normalize
 from spark.jobs.batch.portfolio_batch import build_portfolio_analytics
 from spark.lib.currency import CurrencySettings, normalize_market_currency
@@ -87,6 +94,23 @@ def _filter_bronze_date_range(
     )
 
 
+def rolling_correlation(x: str, y: str, window: WindowSpec) -> Column:
+    """Pearson correlation over a window; null instead of an error for a flat series.
+
+    ``F.corr`` divides by ``sqrt(var_x * var_y)``; with ANSI mode (the Spark 4
+    default) a window where prices or volumes do not move raises
+    DIVIDE_BY_ZERO and fails the whole job. This is the same estimator
+    (sample covariance over the product of sample standard deviations, on the
+    rows where both values exist) with ``try_divide``.
+    """
+    both = F.col(x).isNotNull() & F.col(y).isNotNull()
+    x_pair, y_pair = F.when(both, F.col(x)), F.when(both, F.col(y))
+    return F.try_divide(
+        F.covar_samp(x_pair, y_pair).over(window),
+        F.stddev_samp(x_pair).over(window) * F.stddev_samp(y_pair).over(window),
+    )
+
+
 def build_market_analytics(
     silver: DataFrame,
     *,
@@ -100,6 +124,9 @@ def build_market_analytics(
     quotes = silver.filter(F.col("event_type") == "market_quote")
     if "currency" not in quotes.columns:
         quotes = quotes.withColumn("currency", F.get_json_object("payload_json", "$.currency"))
+    if "is_price_outlier" in silver.columns:
+        # Flagged quotes stay in Silver for audit but never shape Gold metrics.
+        quotes = quotes.filter(~F.col("is_price_outlier"))
     ordered = Window.partitionBy("asset_symbol").orderBy("event_time", "event_id")
     rolling = ordered.rowsBetween(-(rolling_rows - 1), Window.currentRow)
     rolling_price_stddev = F.stddev_samp("close_price").over(rolling)
@@ -141,10 +168,7 @@ def build_market_analytics(
         .withColumn("drawdown", F.col("close_price") / F.col("running_peak") - F.lit(1.0))
         .withColumn(
             "rolling_return_volume_correlation",
-            F.try_divide(
-                F.covar_pop("simple_return", "volume_change").over(rolling),
-                F.sqrt(F.var_pop("simple_return").over(rolling) * F.var_pop("volume_change").over(rolling)),
-            ),
+            rolling_correlation("simple_return", "volume_change", rolling),
         )
     )
     time_series = with_returns.drop("_previous_close", "_previous_volume", "_volume_weight")
@@ -259,6 +283,7 @@ def run_batch(
     mongo_database: str = "finsight",
 ) -> dict[str, Any]:
     """Rebuild this run's Silver and Gold Parquet outputs and metadata."""
+    started_at = datetime.now(UTC)
     if not RUN_ID_PATTERN.fullmatch(run_id):
         raise ValueError("run_id must contain only letters, numbers, dot, underscore or dash")
     if start_date and end_date and start_date > end_date:
@@ -272,6 +297,10 @@ def run_batch(
 
     spark.conf.set("spark.sql.session.timeZone", "UTC")
     bronze = spark.read.parquet(bronze_path)
+    # Bronze is partitioned by event_type/event_date (storage/jobs/bronze_writer.py); partition
+    # discovery then infers event_date as DATE, while the contract and every later step use the
+    # 'yyyy-MM-dd' string (and json.dumps of the run metadata fails on date objects).
+    bronze = bronze.withColumn("event_date", F.col("event_date").cast("string"))
     bronze = _filter_bronze_date_range(bronze, start_date, end_date)
     from spark.lib.market_policy import real_market_events
     bronze = real_market_events(bronze)
@@ -285,9 +314,15 @@ def run_batch(
     rolling_rows = (config or {}).get("market_rolling_rows", 5)
     if isinstance(rolling_rows, bool) or not isinstance(rolling_rows, int):
         raise ValueError("configuration market_rolling_rows must be an integer")
+    outlier_policy = OutlierPolicy.from_config(config)
+    max_fill_days = (config or {}).get("max_fill_days", 3)
+    late_arrival_seconds = (config or {}).get("late_arrival_seconds", 600)
+    for key, value in (("max_fill_days", max_fill_days), ("late_arrival_seconds", late_arrival_seconds)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"configuration {key} must be a non-negative integer")
     silver, rejected = validate_and_normalize(bronze, known_symbols=known_symbols)
     silver = normalize_market_currency(silver, currency_settings)
-    silver = silver.persist()
+    silver = flag_price_outliers(silver, outlier_policy).persist()
     try:
         silver_count = silver.count()
         rejected_count = rejected.count()
@@ -310,8 +345,20 @@ def run_batch(
         rejected.write.mode("overwrite").option("compression", "snappy").partitionBy(
             "event_type", "event_date"
         ).parquet(rejected_path)
+        outliers = silver.filter(F.col("is_price_outlier"))
+        outlier_count = outliers.count()
+        outliers_path = f"{output_root.rstrip('/')}/quality/outliers/run_id={run_id}"
+        outliers.write.mode("overwrite").option("compression", "snappy").partitionBy(
+            "event_type", "event_date"
+        ).parquet(outliers_path)
 
         outputs = build_market_analytics(silver, rolling_rows=rolling_rows)
+        outputs["market_daily_filled"] = fill_daily_gaps(
+            outputs["market_daily"], max_fill_days=max_fill_days
+        )
+        outputs["data_quality_daily"] = build_quality_report(
+            silver, rejected, late_arrival_seconds=late_arrival_seconds
+        )
         portfolio_outputs = build_portfolio_analytics(silver)
         outputs.update({name: frame.withColumn("currency", F.lit("VND")) for name, frame in portfolio_outputs.items()})
         serving_frames = {}
@@ -357,9 +404,18 @@ def run_batch(
             "rejected_rows": rejected_count,
             "accepted_by_event_type": accepted_by_type,
             "rejected_by_rule_and_source": rejected_by_rule_and_source,
+            "price_outlier_rows": outlier_count,
+            "preprocessing": {
+                "outliers": outlier_policy.as_dict(),
+                "max_fill_days": max_fill_days,
+                "late_arrival_seconds": late_arrival_seconds,
+            },
+            "started_at": started_at.isoformat().replace("+00:00", "Z"),
             "completed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "duration_seconds": round((datetime.now(UTC) - started_at).total_seconds(), 3),
             "silver_path": silver_path,
             "rejected_path": rejected_path,
+            "outliers_path": outliers_path,
             "output_paths": output_paths,
             "currency_normalization": currency_settings.metadata(),
             "serving": serving,

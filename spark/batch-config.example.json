@@ -1,4 +1,35 @@
 {
   "market_rolling_rows": 5,
-  "known_asset_symbols": ["AAPL", "TSLA", "MSFT", "BTC", "GOLD"]
+  "known_asset_symbols": [
+    "AAPL",
+    "ACB",
+    "AMZN",
+    "BID",
+    "BTC",
+    "CTG",
+    "ETH",
+    "FPT",
+    "GAS",
+    "GLD",
+    "GOLD",
+    "GOOGL",
+    "HPG",
+    "MSFT",
+    "MWG",
+    "NASDAQ",
+    "NVDA",
+    "TSLA",
+    "VCB",
+    "VHM",
+    "VIC",
+    "VNM"
+  ],
+  "outlier_window_rows": 20,
+  "outlier_threshold": 5.0,
+  "outlier_min_history": 5,
+  "outlier_flat_jump": 0.2,
+  "outlier_min_jump": 0.1,
+  "outlier_centered": false,
+  "max_fill_days": 3,
+  "late_arrival_seconds": 600
 }

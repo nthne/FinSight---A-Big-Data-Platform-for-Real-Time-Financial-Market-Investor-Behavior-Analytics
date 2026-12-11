@@ -21,7 +21,7 @@
 | Ingestion and Bronze storage | Implemented with deterministic local Kafka-to-MinIO evidence and a one-million-event generation baseline | `docs/evidence/member-a-ingestion-storage.md` |
 | Structured Streaming and serving | Implemented with local integration/restart evidence, deterministic keys and authenticated API boundaries | `docs/evidence/streaming-integration.md`, `docs/evidence/recovery-test.md`, `docs/evidence/analytics-api.md` |
 | Platform and visualization | Version/image definitions, Kubernetes manifests, monitoring, React/Recharts analytics view, platform tests and runbooks are implemented | `docs/evidence/person-d-platform-visualization.md`; Kubernetes runtime is pending because this machine has no Docker daemon or cluster context |
-| Batch, optimization, MLlib and GraphFrames analytics | Required by the design but not present on this branch | Person B runtime/source evidence remains an acceptance blocker |
+| Batch, optimization, MLlib and GraphFrames analytics | Implemented and run once in local mode on 1,115,630 events (Bronze → Silver/Gold, join/AQE/cache/bucketing experiments, KMeans, GraphFrames, publication to MongoDB) | `docs/evidence/spark-optimization.md`, `docs/evidence/advanced-analytics.md`, `docs/evidence/lambda-batch-and-spark-on-k8s.md`; the run on Kubernetes executors is pending |
 
 ---
 
@@ -480,7 +480,7 @@ The checked-in Kubernetes profile provides:
 - ConfigMaps for non-secret settings and Secrets for credentials.
 - Resource requests and limits for every workload.
 
-Person B's batch/ML/GraphFrames workloads are not present and are not represented by placeholder jobs. All long-running workloads have probes and every container has CPU/memory requests and limits. The platform tests verify the static invariants, but assessment evidence must still show a real rollout, service discovery, built image digests and restart behavior on a configured cluster.
+Person B's batch layer runs as a nightly CronJob (`deploy/k8s/batch.yaml`) that starts Spark on Kubernetes with executor pods under the RBAC in `deploy/k8s/spark-rbac.yaml`; it runs `market_batch`, `advanced_batch` and then `batch_views` to publish the run and its Lambda cutoff. All long-running workloads have probes and every container has CPU/memory requests and limits. The platform tests verify the static invariants, but assessment evidence must still show a real rollout, service discovery, built image digests and restart behavior on a configured cluster.
 
 ## 7.2 Observability
 
@@ -607,7 +607,14 @@ Member A implements typed producers, deterministic event IDs, schema validation,
 
 ### Final Solution
 
-Person B adds deterministic Bronze validation/deduplication, partition-date filtering, Silver/Gold Parquet outputs, broadcast and sort-merge join helpers, and plan/runtime recording in `spark/jobs/batch` and `spark/jobs/analytics`. The authored focused tests assert the intended physical join operators and compare market statistics with deterministic fixtures; execution remains pending because this checkout lacks PySpark and pytest. Caching is explicitly released after measurement, and bucketed tables require the persistent Hive catalog in `spark/conf/catalog.conf`. Spark UI shuffle and peak-memory results are still pending; no optimization is claimed to improve throughput until the same workload has been measured before and after. See `docs/evidence/advanced-analytics.md` and `docs/evidence/spark-optimization.md`.
+Person B implements deterministic Bronze validation/deduplication, partition-date filtering, Silver/Gold Parquet outputs, broadcast and sort-merge join helpers and plan/runtime recording in `spark/jobs/batch` and `spark/jobs/analytics`. Unit tests assert the physical join operators and compare market statistics with deterministic reference calculations. `spark/jobs/batch/experiments.py` then measured every variant on 1,115,630 events (513,034 real quotes up to 2026-11-30 plus 400 simulated investors), Spark 4.0.4 `local[4]`, 3 GB driver, with metrics read from the Spark UI REST API:
+
+- **Full batch run:** 442.0 s, 2.21 GB shuffle written, peak execution memory 1.90 GB, 1,115,619 Silver rows and 11 rejected.
+- **Multi-join (22.6 million output rows in every variant):** the baseline without AQE took 34.9 s and spilled 451 MB to disk with 2.29 GB peak memory. Projecting early (optimized, AQE off) took 2.5 s with 1.6 MB shuffle read and no spill. AQE alone fixed the baseline too (4.6 s, 51 MB peak memory), but made the already-small optimized query slower (4.2 s vs 2.5 s) because it adds planning jobs.
+- **Cache:** a daily trade aggregate used by two actions dropped from 9.0 s to 3.7 s with `persist()`; the cache is released in `finally`.
+- **Bucketing** (Hive catalog from `spark/conf/catalog.conf`, 8 buckets on `asset_symbol`): the plan went from 2 `Exchange` operators to 0, and shuffle written dropped from 74,773 B to 472 B. With only 22 symbols the buckets are uneven, so the gain is the removed shuffle, not balanced work.
+
+These are single local-mode runs; the first variant also paid JIT warm-up. They are not distributed performance evidence. See `docs/evidence/spark-optimization.md` and `docs/evidence/advanced-analytics.md`.
 
 ### Key Takeaways
 
@@ -619,24 +626,30 @@ Person B adds deterministic Bronze validation/deduplication, partition-date filt
 
 ### Problem Description
 
-- A streaming job can retry a micro-batch after a process failure.
-- Rewriting a result without idempotency can duplicate metrics or serving documents.
+- Spark runs `foreachBatch` at least once: after a crash the same micro-batch (same `batch_id`, same Kafka offsets) is executed again.
+- Producers and replays can send the same event twice, and the batch layer rewrites windows the speed layer already served. Any `$inc`-style or insert-only write would then double-count prices, trades or turnover.
 
 ### Approaches Tried
 
-- At-least-once writes with no deduplication: operationally simple but unsafe for financial totals.
-- Checkpointed Spark query plus deterministic MongoDB upserts: stronger effective exactly-once outcome, with sink-key design required.
-- Full distributed transactions: stronger semantics but too complex for the milestone environment.
+- Insert per micro-batch with no key: duplicates appeared in the first sink prototype as soon as a batch was retried.
+- Kafka transactions / two-phase commit to MongoDB: not available for a MongoDB sink in Spark, and far more than the milestone needs.
+- Checkpointed Spark queries plus **deterministic upserts that `$set` complete aggregates** (`_id = <layer>|<series_key>`, e.g. `speed|mkt|AAPL|1m|2026-10-05T10:00:00Z`), `dropDuplicatesWithinWatermark(event_id)` inside the stream and Lambda cutoffs between layers: selected.
 
 ### Final Solution
 
-Use Kafka offsets and Spark checkpoints for source progress, stable event/window keys for MongoDB upserts, and reconciliation tests after restart and replay. State the exact boundary of the guarantee: effective exactly-once results for the selected sink, not an unqualified claim for every external provider.
+Offsets and state live in per-query S3A checkpoints; every serving write is an idempotent upsert, and `latest_market_metrics` uses a guarded upsert that never moves `last_event_time` backwards. Measured results:
+
+- `spark/tests/test_recovery_and_idempotency.py`: restart from checkpoint, full replay of the same events and a crash after the write but before the commit all end with documents identical to one uninterrupted run; the retried batch is visible as `attempts = 2` with `upserted = 0`.
+- Docker integration run (Kafka → Spark → MongoDB): after replaying the same 12 events with new Kafka offsets, the digest of every serving document stayed `d503b699…` and the counts stayed 18 market windows, 2 latest quotes and 1 user window.
+- Batch side (`spark/jobs/serving/batch_views.py`): re-publishing the same batch run gives `upserted = 0, modified = 0`; the API serves batch windows up to the published cutoff and speed windows after it, so no window is counted twice (`spark/tests/test_batch_views.py`).
+
+The guarantee is an **effectively exactly-once serving view** for MongoDB, not a distributed transaction: between a crash and its retry MongoDB can briefly hold the failed attempt's values, which are the same values the retry writes.
 
 ### Key Takeaways
 
-- Exactly-once is an end-to-end design property, not a checkbox in one component.
-- Idempotent sinks and deterministic keys are essential.
-- Recovery tests must compare final results, not only process status.
+- Exactly-once is a property of the whole path (source offsets + state + sink keys), not of one component.
+- Keys must contain only business identity (layer, asset or user, granularity, window start), never batch ids or wall-clock time.
+- Recovery tests must compare final documents, not just check that the job restarted.
 
 ## Lesson 4: Storage Format, Partitioning and Hot/Cold Data
 
@@ -665,24 +678,27 @@ Member A creates `bronze`, `silver` and `gold` object-store prefixes, writes imm
 
 ### Problem Description
 
-- The platform contains producers, brokers, Spark jobs, storage systems, APIs and a dashboard.
-- A single unavailable dependency must not create cascading failures or misleading results.
+- Producers, the gateway, Kafka, Spark, MinIO, MongoDB, the API and the dashboard are separate processes; any of them can be missing, slow or sending bad data.
+- A bad record or an unavailable dependency must neither stop the pipeline nor show wrong numbers as if they were current.
 
 ### Approaches Tried
 
-- Hard-coded hostnames: easy locally, fragile in deployment.
-- Kubernetes Services and configuration-driven endpoints: portable and discoverable.
-- Retries without limits: can overload a failing dependency.
+- Hard-coded `localhost` endpoints: worked in a single process, broke as soon as Spark ran in a container next to Kafka and MinIO.
+- Unbounded retries in producers: hide the failure and overload the dependency.
+- Configuration-driven endpoints (ConfigMap/env), Kubernetes Service names, bounded retries, explicit error codes and a dead-letter path: selected.
 
 ### Final Solution
 
-Use Kubernetes service names, ConfigMaps, Secrets, bounded retries with exponential backoff, timeouts, circuit-breaker behavior at external-provider/API boundaries and a dead-letter path for records that cannot be processed.
+- **Discovery:** every component reaches the others by Service name (`kafka:9092`, `minio:9000`, `mongodb:27017`, `finsight-ingestion:8080`) from `finsight-platform-config`; credentials come from `finsight-platform-secrets`. Spark executors find their driver by pod IP and get MinIO credentials through `spark.kubernetes.executor.secretKeyRef`.
+- **Bad data is routed, not dropped:** the speed layer's event gate writes invalid events to `dead_letter/` with one of 21 error codes and too-late events to `too_late/`; the batch layer rejects with `INVALID_ENVELOPE`, `INVALID_PAYLOAD`, `UNKNOWN_SYMBOL` or `DUPLICATE_EVENT_ID`. The data-quality lab corrupted 9,927 of 513,825 real lines with 51 kinds of error; 46 of the 49 detectable kinds were handled correctly on every line and the remaining three on 195–199 of 200 lines (lost milliseconds, or lines already invalid in the source) (`docs/evidence/data-quality-lab.md`).
+- **Dependencies:** the API answers 503 `SERVING_UNAVAILABLE` instead of empty data when MongoDB is down, and marks data `stale` when it is older than its freshness limit (120 s latest quotes, 300 s speed windows, 26 h batch views). The Supabase replay retries only 408/429/5xx, at most three times. MongoDB writes use `retryWrites`.
+- **Integration bugs found by running real data:** `F.corr` raised DIVIDE_BY_ZERO on flat price windows under Spark 4 ANSI mode; Bronze partitioned by `event_date` came back as a DATE and broke the run metadata; the ConfigMaps knew only 5 of the 22 real symbols (fixed for the speed and batch layers; the gateway list in `deploy/k8s/ingestion-config.yaml` is Person A's to update). All three would have failed the first Kubernetes run with real data.
 
 ### Key Takeaways
 
-- Service discovery is part of the architecture, not a deployment afterthought.
-- Error handling must preserve data lineage.
-- Retry policies need limits and observability.
+- Service discovery and configuration belong in the architecture from the start.
+- Every rejected record keeps its error code and lineage, so a problem can be traced to its producer.
+- Run the pipeline on real data before the demo: fixtures did not trigger any of the three integration bugs above.
 
 ## Lesson 6: Performance Optimization and Bottleneck Analysis
 
@@ -699,7 +715,15 @@ Use Kubernetes service names, ConfigMaps, Secrets, bounded retries with exponent
 
 ### Final Solution
 
-Person B's benchmark helper records wall-clock runtime, output row count, input file count and the executed physical plan, and reports shuffle bytes and peak memory as unavailable unless event-log/UI evidence supplies them. The authored deterministic Spark suite is intended to validate result correctness and join strategy; it is not a throughput benchmark. The repository's 1-million-event generation result belongs to ingestion and does not establish Spark performance. A 1-million-event Spark batch run, end-to-end p50/p95, shuffle and memory measurements remain pending, as documented in `docs/evidence/advanced-analytics.md`.
+Person B measured the whole batch layer on 1,115,630 events with `python -m spark.jobs.batch.experiments lambda` (local mode, WSL2, one run each), reading shuffle, spill and peak memory per job group from the Spark UI REST API instead of estimating them:
+
+| Stage | Runtime | Observation |
+| --- | ---: | --- |
+| `market_batch.run_batch` | 464.2 s | Dominant cost; 73 jobs, 260 stages, 2.21 GB shuffle written (measured in the experiments run) |
+| `advanced_batch` (KMeans + GraphFrames) | 174.6 s | 969 stages; KMeans silhouette 0.353, GraphFrames graph of 422 vertices and 8,539 edges |
+| `batch_views.publish_run` to MongoDB | 85.9 s | 461,881 market and 562,894 activity windows upserted |
+
+The bottleneck analysis found two things. The wide quote/trade join was shuffling whole rows before the join: projecting early removed 451 MB of disk spill and cut the join from 34.9 s to 2.5 s. After that fix, AQE no longer paid off for this query. Running on real data also found three correctness bottlenecks that the fixtures never triggered: ANSI-mode `DIVIDE_BY_ZERO` in rolling correlation on flat price windows, `event_date` read back as DATE from partitioned Bronze, and missing connector packages. End-to-end p50/p95 latency across Kafka → MongoDB and a run on Kubernetes executors remain pending.
 
 ### Key Takeaways
 
@@ -748,7 +772,9 @@ The local production server check proved that `/api/health` responds and that `/
 
 ### Final Solution
 
-Person B provides reproducible date-range/run-ID batch inputs and a benchmark record format for comparing the same plan under different resource settings. No Spark scale experiment has been run in this worktree yet; the 1-million-event generator benchmark measures event creation only. Record throughput, latency, driver/executor resources, shuffle and cost for each Spark run before drawing a vertical- or horizontal-scaling conclusion. The remaining experiment is tracked in `docs/evidence/advanced-analytics.md`.
+Person B's batch jobs take a date range, run ID and configuration file, so the same workload can be repeated under different resource settings. The vertical baseline is recorded: one `local[4]` driver with 3 GB processes 1,115,630 events (370 MB Snappy Parquet in 1,591 files) in 442.0 s at 16 shuffle partitions, peaking at 1.90 GB execution memory with 285 MB spilled in memory and 0.7 MB to disk (the 2026-11-23 export, 1,061,388 events, took 431.5 s). That is close to the memory limit of one laptop JVM, and it is the reason the batch layer also runs as Spark on Kubernetes.
+
+For horizontal scaling, `deploy/k8s/batch.yaml` starts the same jobs with `--master k8s://` and dynamic allocation of 1 to 3 executor pods (1 core and 1 GB each, with shuffle tracking), under the RBAC in `deploy/k8s/spark-rbac.yaml`. Partitioning limits the parallelism you can actually use: Bronze is partitioned by `event_type`/`event_date`, and bucketing on `asset_symbol` gives only 22 keys, with BTC and ETH dominating. Adding executors therefore helps the date-parallel stages more than the per-symbol ones. The planned 1 vs 3 executor comparison has not been run because no cluster was available; no horizontal-scaling result is claimed.
 
 ### Key Takeaways
 
@@ -807,24 +833,30 @@ Member A keeps gateway and provider publishing server-side, uses pseudonymous SH
 
 ### Problem Description
 
-- Brokers, workers, storage services and external providers can fail independently.
-- Recovery without checkpoints, replicas or backups can lose data or create duplicates.
+- The speed-layer driver, its executors, a broker or the object store can fail independently while events keep arriving.
+- Restarting a process without its state loses offsets and windows; restarting with state but non-idempotent writes duplicates results.
 
 ### Approaches Tried
 
-- Restart the failed process without persistent state: simple but unsafe.
-- Kafka retention, persistent checkpoints, replicated storage and MongoDB backup: selected baseline.
-- Full multi-region disaster recovery: outside student milestone scope.
+- Restart without checkpoints: the query starts from `latest` and silently skips the events of the outage.
+- Local-disk checkpoints: lost together with the pod.
+- Checkpoints on S3A (MinIO with a PersistentVolumeClaim), Kafka retention for replay, Bronze as the source of truth for the batch layer, and idempotent MongoDB writes: selected. Multi-region disaster recovery is outside the milestone.
 
 ### Final Solution
 
-Persist Kafka and MinIO/MongoDB data, checkpoint streaming queries, document restart procedures, back up serving metadata and run provider, broker, worker and storage recovery tests. Report recovery time, data loss, duplicate behavior and manual steps.
+- Each streaming query checkpoints to `s3a://fin-sight/checkpoints/speed/<RUN_ID>/<query>`; `RUN_ID` is fixed in the ConfigMap so a restarted pod resumes the same lineage.
+- Measured on the Docker integration profile: after a restart of the speed layer **all seven queries resumed from their S3A checkpoints in about 21 seconds** and continued at batch 5 instead of batch 0; the serving view (digest and counts) was unchanged.
+- On Kubernetes the speed layer is a Deployment with `Recreate` strategy; its executor pods carry an owner reference to the driver pod, so deleting the driver removes the executors and the new driver requests fresh ones before resuming from the checkpoint. Kafka and MongoDB run as StatefulSets and MinIO with a PVC.
+- Events the speed layer drops as too late are still in Bronze; the nightly batch CronJob recomputes those windows and the Lambda cutoff makes the API serve the corrected values (shown in `spark/tests/test_batch_views.py`: the batch close 99.0 replaces the speed close 102.0 that missed a late quote).
+- A corrupted or deleted checkpoint is handled by a new `RUN_ID` plus a replay from Kafka or Bronze; deterministic keys make the replay safe.
+
+Not yet measured: the pod-deletion recovery time on a Kubernetes cluster, a Kafka broker restart with `failOnDataLoss`, and a MongoDB backup/restore drill.
 
 ### Key Takeaways
 
-- Recovery must be designed before failure occurs.
-- Persistent state is only useful if restore procedures are tested.
-- State the recovery boundary and limitations honestly.
+- Recovery is designed in advance: persistent checkpoints, a stable lineage id and idempotent sinks together, not any one of them.
+- The batch layer is also a recovery mechanism: anything the speed layer missed is recomputed from Bronze.
+- Report what was measured and where (Docker vs Kubernetes) and list the scenarios that remain untested.
 
 ---
 
@@ -848,10 +880,10 @@ Persist Kafka and MinIO/MongoDB data, checkpoint streaming queries, document res
 - [x] Lambda architecture and Kappa comparison are documented.
 - [ ] At least three source types publish versioned events to Kafka; their producer boundaries are implemented, but recorded runtime evidence currently proves only the market-quote path.
 - [ ] Raw and curated Parquet data exists in MinIO/S3 or HDFS.
-- [ ] Spark batch job runs with required transformations, joins and optimizations.
+- [x] Spark batch job runs with required transformations, joins and optimizations (one measured local-mode run on 1,115,630 events; Kubernetes run pending).
 - [x] Spark Structured Streaming job runs with windows, watermark, state and checkpoints in the recorded Person C integration profile.
 - [x] Duplicate, late-event and restart behavior is tested in the recorded Person C profile; Kubernetes repetition remains pending.
-- [ ] MLlib, GraphFrames and statistical/time-series analytics are demonstrated.
+- [x] MLlib, GraphFrames and statistical/time-series analytics are demonstrated (KMeans silhouette 0.353 and a 422-vertex GraphFrames graph on simulated investors trading at real prices).
 - [x] MongoDB serving collections and indexes are documented and queried by the API in the serving test/evidence profile.
 - [ ] Existing React dashboard displays processed results and data freshness.
 - [ ] Kubernetes deployment is reproducible and monitored.

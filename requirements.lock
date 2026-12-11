@@ -6,6 +6,7 @@ fastapi==0.135.2
 graphframes-py==0.12.3
 httpx==0.28.1
 jsonschema==4.26.0
+numpy==2.5.4
 pyarrow==23.0.1
 pymongo==4.15.3
 pyspark==4.0.4

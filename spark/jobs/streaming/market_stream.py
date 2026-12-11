@@ -25,7 +25,7 @@ from __future__ import annotations
 import argparse
 import logging
 
-from pyspark.sql import DataFrame, Window
+from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F
 
 from serving.mongo_sink import ASSET_TIME_SERIES, LATEST_MARKET
@@ -68,15 +68,32 @@ def market_window_metrics(events: DataFrame, spec: WindowSpec, watermark: str, *
     """
     deduped = (
         events.withWatermark("event_time", watermark).dropDuplicatesWithinWatermark(["event_id"])
-        if events.isStreaming else events.dropDuplicates(["event_id"])
+        if events.isStreaming
+        else events.dropDuplicates(["event_id"])
     )
+    return aggregate_market_windows(
+        deduped,
+        spec,
+        layer=layer,
+        price=F.col("payload.close_price"),
+        volume=F.col("payload.volume"),
+        currency=F.col("payload.currency"),
+    )
+
+
+def aggregate_market_windows(
+    events: DataFrame, spec: WindowSpec, *, layer: str, price: Column, volume: Column, currency: Column
+) -> DataFrame:
+    """The window metrics shared by the speed layer and the batch serving views.
+
+    The batch layer (``spark.jobs.serving.batch_views``) passes Silver columns
+    and ``layer="batch"``, so both layers compute every field the same way.
+    """
     window = (
         F.window("event_time", spec.duration, spec.slide) if spec.sliding else F.window("event_time", spec.duration)
     )
     order = F.struct("event_time", "event_id")
-    price = F.col("payload.close_price")
-    volume = F.col("payload.volume")
-    agg = deduped.groupBy(window.alias("window"), "asset_symbol").agg(
+    agg = events.groupBy(window.alias("window"), "asset_symbol").agg(
         F.count(F.lit(1)).alias("quote_count"),
         F.min_by(price, order).alias("open"),
         F.max(price).alias("high"),
@@ -89,7 +106,7 @@ def market_window_metrics(events: DataFrame, spec: WindowSpec, watermark: str, *
         F.min("event_time").alias("first_event_time"),
         F.max("event_time").alias("last_event_time"),
         F.max("ingestion_time").alias("last_ingestion_time"),
-        F.max_by(F.col("payload.currency"), order).alias("currency"),
+        F.max_by(currency, order).alias("currency"),
         F.max_by(F.col("source"), order).alias("source"),
     )
     series_key = F.concat_ws("|", F.lit("mkt"), F.col("asset_symbol"), F.lit(spec.label), ts_key("window.start"))

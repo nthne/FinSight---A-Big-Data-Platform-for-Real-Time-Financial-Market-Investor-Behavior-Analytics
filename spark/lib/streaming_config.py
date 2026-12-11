@@ -20,6 +20,8 @@ SPARK_VERSION = "4.0.4"
 SCALA_BINARY_VERSION = "2.13"
 KAFKA_PACKAGE = f"org.apache.spark:spark-sql-kafka-0-10_{SCALA_BINARY_VERSION}:{SPARK_VERSION}"
 HADOOP_AWS_PACKAGE = "org.apache.hadoop:hadoop-aws:3.4.1"
+# Same coordinate as GRAPHFRAMES_VERSION in containers/spark/Dockerfile (resolved at build time).
+GRAPHFRAMES_PACKAGE = f"io.graphframes:graphframes-spark4_{SCALA_BINARY_VERSION}:0.12.3"
 
 _DURATION_RE = re.compile(r"^\s*(\d+)\s*(second|minute|hour|day)s?\s*$", re.IGNORECASE)
 _UNIT_SECONDS = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}

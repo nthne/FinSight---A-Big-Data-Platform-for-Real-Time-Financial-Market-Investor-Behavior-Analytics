@@ -84,9 +84,15 @@ def main() -> None:
     parser.add_argument("--max-clusters", type=int, default=4)
     parser.add_argument("--graph-iterations", type=int, default=10)
     args = parser.parse_args()
+    from spark.lib.streaming_config import GRAPHFRAMES_PACKAGE, HADOOP_AWS_PACKAGE
+
+    packages = [GRAPHFRAMES_PACKAGE]
+    if any(path.startswith("s3a://") for path in (args.features, args.silver, args.output)):
+        packages.append(HADOOP_AWS_PACKAGE)
     spark = (
         SparkSession.builder.appName(f"finsight-advanced-{args.run_id}")
         .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.jars.packages", ",".join(packages))
         .getOrCreate()
     )
     try:
