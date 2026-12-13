@@ -71,7 +71,8 @@ def job(name, mode, arguments=None, extra_env=None, spark=False, command=None):
                     "--conf spark.executorEnv.AWS_REGION=us-east-1 pyspark-shell"])}]
     container = {"name": "worker", "image": "finsight-spark:0.1.0" if spark else "finsight-ingestion:k8s-20261213",
       "imagePullPolicy": "IfNotPresent", "command": command or ["python", "/opt/finsight/audit/full_replay_audit.py", mode, *(arguments or [])],
-      "envFrom": [{"configMapRef": {"name": "finsight-platform-config"}}], "env": env,
+      "envFrom": [{"configMapRef": {"name": "finsight-platform-config"}}]
+      + ([{"configMapRef": {"name": "finsight-currency-config"}}] if spark else []), "env": env,
       "volumeMounts": MOUNTS, "resources": {"requests": {"cpu": "500m", "memory": "3Gi" if spark else "512Mi"},
          "limits": {"cpu": "3" if spark else "2", "memory": "3500Mi" if spark else "2Gi"}},
       "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}}

@@ -68,6 +68,16 @@ def test_drivers_run_spark_on_kubernetes_not_local_mode(name):
 
 
 @pytest.mark.parametrize("name", ["speed", "batch"])
+def test_spark_drivers_share_required_currency_snapshot_with_collector(name):
+    collector = load("collector.yaml")[("Deployment", "finsight-market-collector")]["spec"]["template"]["spec"]["containers"][0]
+    driver = spark_drivers()[name]["containers"][0]
+    for container in (collector, driver):
+        refs = [entry["configMapRef"] for entry in container["envFrom"] if "configMapRef" in entry]
+        assert refs[-1]["name"] == "finsight-currency-config"
+        assert not refs[-1].get("optional", False)
+
+
+@pytest.mark.parametrize("name", ["speed", "batch"])
 def test_executor_template_is_mounted_where_spark_looks_for_it(name):
     pod = spark_drivers()[name]
     container = pod["containers"][0]

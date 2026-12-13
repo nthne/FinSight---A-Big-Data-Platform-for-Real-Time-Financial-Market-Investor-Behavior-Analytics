@@ -223,6 +223,32 @@ kubectl apply -f deploy/k8s/secrets.yaml
 
 Only `secrets.example.yaml` is committed. The real file must remain ignored.
 
+Before starting Collector, Spark Streaming, Batch or the full Kubernetes audit,
+create the shared `finsight-currency-config` ConfigMap in namespace `finsight`.
+It must contain the same explicitly sourced `USD_VND_RATE`, `USD_VND_RATE_DATE`
+(ISO date) and `USD_VND_RATE_SOURCE` reference snapshot used by the collector.
+On the local `.env` deployment, run `python deploy/prepare-local-k8s.py` and
+`kubectl apply -f .tmp/k8s/currency-config.json`. For other deployments, create
+that ConfigMap from the three verified reference values; do not import the
+entire `.env` or invent a rate. Spark builds normalization expressions in the
+driver, so all three workloads must receive this snapshot. A missing ConfigMap
+now prevents the corresponding workload from starting.
+
+For an existing cluster whose stream failed before committing a USD micro-batch,
+restore the original collector snapshot to the Spark drivers without resetting
+Kafka offsets or deleting checkpoints:
+
+```bash
+kubectl -n finsight set env deployment/finsight-speed-layer --from=configmap/finsight-currency-config
+kubectl -n finsight set env cronjob/finsight-batch --from=configmap/finsight-currency-config
+kubectl -n finsight rollout status deployment/finsight-speed-layer --timeout=300s
+```
+
+These targeted updates preserve other live overrides. Verify stream progress and
+MongoDB freshness after recovery. If intentionally changing an already-used FX
+snapshot or currency semantics, follow the new-checkpoint/replay policy above
+instead of mixing rates in existing aggregation state.
+
 ## 3. Deploy persistent services
 
 ```bash

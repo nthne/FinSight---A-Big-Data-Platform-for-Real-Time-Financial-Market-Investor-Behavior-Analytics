@@ -80,6 +80,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: finsight-platform-config
+            - configMapRef:
+                name: finsight-currency-config
           env:
             - name: POD_NAME
               valueFrom:
