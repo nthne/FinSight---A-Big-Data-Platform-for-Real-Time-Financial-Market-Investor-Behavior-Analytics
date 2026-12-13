@@ -167,6 +167,54 @@ def same_quote(doc, event):
         return False
 
 
+BATCH_CHECK = """
+import os
+from datetime import datetime, timezone
+from pymongo import MongoClient
+client=MongoClient(os.environ['MONGO_URI'],serverSelectionTimeoutMS=4000)
+db=client[os.environ.get('MONGO_DATABASE','finsight')]
+metrics=db.pipeline_quality_metrics
+if P.get('restore'):
+    import pyarrow.fs as fs
+    from urllib.parse import urlsplit
+    run='k8s-full-20261213'
+    if not metrics.find_one({'kind':'batch_publish','query_name':'gold_to_mongo','run_id':run}):
+        raise RuntimeError('No successful matching Gold publication; refusing restore')
+    endpoint=urlsplit(os.environ['MINIO_ENDPOINT'])
+    filesystem=fs.S3FileSystem(access_key=os.environ['AWS_ACCESS_KEY_ID'],
+        secret_key=os.environ['AWS_SECRET_ACCESS_KEY'],endpoint_override=endpoint.netloc,
+        scheme=endpoint.scheme,region=os.environ.get('AWS_REGION','us-east-1'))
+    path='fin-sight/audits/'+run+'/_runs/'+run
+    records=[]
+    for f in filesystem.get_file_info(fs.FileSelector(path)):
+        if f.type==fs.FileType.File and f.base_name.startswith('part-'):
+            with filesystem.open_input_file(f.path) as stream:
+                records.extend(json.loads(line) for line in stream.read().decode('utf-8').splitlines() if line.strip())
+    if len(records)!=1 or records[0].get('run_id')!=run:
+        raise RuntimeError('Missing exact original metadata')
+    m=records[0]
+    keys=('input_rows','silver_rows','rejected_rows','price_outlier_rows')
+    if not m.get('serving') or not m['serving'].get('cutoffs'):
+        raise RuntimeError('No serving cutoff evidence')
+    if any(type(m.get(k)) is not int or m[k]<0 for k in keys) or m['input_rows']!=m['silver_rows']+m['rejected_rows']:
+        raise RuntimeError('Original counters invalid')
+    completed=datetime.fromisoformat(m['completed_at'].replace('Z','+00:00'))
+    duration=float(m['duration_seconds'])
+    if completed.tzinfo is None or not 0<=duration<float('inf'):
+        raise RuntimeError('Invalid original timing')
+    metrics.update_one({'_id':'batch_run|market_batch|'+run+'|0'},
+        {'$setOnInsert':{'kind':'batch_run','query_name':'market_batch','run_id':run,'batch_id':0,
+          'completed_at':completed,'computed_at':datetime.now(timezone.utc),'duration_seconds':duration,
+          'restored_from':path,**{k:m[k] for k in keys}}},upsert=True)
+fields={'run_id':1,'completed_at':1,'duration_seconds':1,'input_rows':1,'silver_rows':1,'rejected_rows':1}
+print(json.dumps({'database':db.name,
+    'batch_run':metrics.find_one({'kind':'batch_run'},fields,sort=[('completed_at',-1)]),
+    'batch_publish':metrics.find_one({'kind':'batch_publish'},{'run_id':1,'query_name':1}),
+    'market_cutoff':db.lambda_state.find_one({'_id':'market:1m'},{'batch_cutoff':1,'run_id':1})},default=str))
+client.close()
+"""
+
+
 def offsets_cover(doc, required):
     if not doc or not required:
         return False
@@ -228,7 +276,19 @@ def main():
     parser.add_argument("--timeout",type=int,default=70)
     parser.add_argument("--verify-api",action="store_true",help="Prompt for access token securely")
     parser.add_argument("--check-api",action="store_true",help="Read-only authentication preflight; no event injection")
+    parser.add_argument("--check-batch",action="store_true",help="Read-only batch metadata diagnostic")
+    parser.add_argument("--restore-audit-batch-metrics",action="store_true",help="Restore verified original audit monitoring metadata")
     args=parser.parse_args()
+    if args.check_batch or args.restore_audit_batch_metrics:
+        if args.check_batch and args.restore_audit_batch_metrics: parser.error("Select one batch operation")
+        try:
+            result=remote("finsight-speed-layer","speed-layer",BATCH_CHECK,
+                          {"restore":args.restore_audit_batch_metrics},timeout=45)
+        except subprocess.CalledProcessError as error:
+            print("Batch diagnostic failed:",error.stderr[-1500:])
+            return 1
+        print(json.dumps(result,indent=2))
+        return 0
     api_token=token_value(args.verify_api or args.check_api)
     if args.check_api:
         if not api_token: parser.error("Access token required")
