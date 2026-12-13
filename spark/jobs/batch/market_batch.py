@@ -69,8 +69,10 @@ def _filter_bronze_date_range(
     bronze: DataFrame,
     start_date: date | None,
     end_date: date | None,
+    *,
+    trust_partition_dates: bool = False,
 ) -> DataFrame:
-    """Prune valid date partitions while retaining rows with bad date metadata."""
+    """Select a date range, with partition pruning for trusted Bronze layouts."""
     if start_date is None and end_date is None:
         return bronze
 
@@ -86,6 +88,9 @@ def _filter_bronze_date_range(
         upper = F.lit(end_date.isoformat())
         partition_match = partition_match & (partition_date <= upper)
         event_match = event_match & (event_date <= F.lit(end_date))
+
+    if trust_partition_dates:
+        return bronze.filter(partition_match)
 
     return bronze.filter(
         partition_match
@@ -277,6 +282,7 @@ def run_batch(
     run_id: str,
     start_date: date | None = None,
     end_date: date | None = None,
+    trust_partition_dates: bool = False,
     config: dict[str, Any] | None = None,
     currency_settings: CurrencySettings | None = None,
     mongo_uri: str | None = None,
@@ -301,7 +307,9 @@ def run_batch(
     # discovery then infers event_date as DATE, while the contract and every later step use the
     # 'yyyy-MM-dd' string (and json.dumps of the run metadata fails on date objects).
     bronze = bronze.withColumn("event_date", F.col("event_date").cast("string"))
-    bronze = _filter_bronze_date_range(bronze, start_date, end_date)
+    bronze = _filter_bronze_date_range(
+        bronze, start_date, end_date, trust_partition_dates=trust_partition_dates
+    )
     from spark.lib.market_policy import real_market_events
     bronze = real_market_events(bronze)
 
@@ -398,6 +406,7 @@ def run_batch(
                 "start_inclusive": start_date.isoformat() if start_date else None,
                 "end_inclusive": end_date.isoformat() if end_date else None,
             },
+            "trust_partition_dates": trust_partition_dates,
             "input_partitions": partitions,
             "input_rows": silver_count + rejected_count,
             "silver_rows": silver_count,
@@ -436,6 +445,10 @@ def main() -> None:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--start-date", help="Inclusive ISO date")
     parser.add_argument("--end-date", help="Inclusive ISO date")
+    parser.add_argument(
+        "--trust-partition-dates", action="store_true",
+        help="Prune by event_date only for Bronze written from validated UTC event timestamps",
+    )
     parser.add_argument("--config", help="Optional JSON object recorded as run configuration")
     parser.add_argument("--publish-mongo", action="store_true", help="Publish Gold serving views to MongoDB after writes succeed")
     args = parser.parse_args()
@@ -464,6 +477,7 @@ def main() -> None:
             run_id=args.run_id,
             start_date=_parse_date(args.start_date),
             end_date=_parse_date(args.end_date),
+            trust_partition_dates=args.trust_partition_dates,
             config=config,
             currency_settings=CurrencySettings.from_env(),
             mongo_uri=mongo_uri,

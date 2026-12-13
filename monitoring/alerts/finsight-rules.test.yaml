@@ -1,0 +1,42 @@
+rule_files:
+  - finsight-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="finsight-ingestion"}'
+        values: '1 0 0 0 0 0 0 1'
+      - series: 'finsight_mongodb_up'
+        values: '1 0 0 0 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: FinSightIngestionGatewayDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: FinSightIngestionGatewayDown
+        exp_alerts:
+          - exp_labels:
+              job: finsight-ingestion
+              severity: critical
+            exp_annotations:
+              summary: Ingestion gateway is unavailable
+              description: The ingestion gateway has not been scraped successfully for five minutes.
+      - eval_time: 7m
+        alertname: FinSightIngestionGatewayDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: FinSightMongoServingUnavailable
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: FinSightMongoServingUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: MongoDB serving view is unavailable
+              description: The app metrics endpoint cannot ping MongoDB; dashboard analytics should show a bounded unavailable state.
+      - eval_time: 4m
+        alertname: FinSightMongoServingUnavailable
+        exp_alerts: []

@@ -19,7 +19,8 @@ from urllib.request import Request, urlopen
 
 from ingestion.producers.market_producer import EventContract, build_market_quote_event
 
-SOURCES = ("coingecko", "yahoo", "alpha_vantage", "stooq")
+LEGACY_SOURCES = ("coingecko", "yahoo", "alpha_vantage", "stooq")
+SOURCES = (*LEGACY_SOURCES, "kbs")
 PRICE_COLUMNS = "price_id,asset_id,timestamp,open_price,high_price,low_price,close_price,volume,source"
 ASSET_COLUMNS = "asset_id,symbol,currency,provider_symbol"
 
@@ -88,13 +89,13 @@ class SupabaseReader:
 
     def iter_prices(
         self, *, since: str | None, until: str, after: tuple[str, str] | None,
-        page_size: int, max_events: int,
+        page_size: int, max_events: int, sources: tuple[str, ...] = SOURCES,
     ) -> Iterator[dict]:
         emitted = 0
         while emitted < max_events:
             params = [
                 ("select", PRICE_COLUMNS),
-                ("source", f"in.({','.join(SOURCES)})"),
+                ("source", f"in.({','.join(sources)})"),
                 ("order", "timestamp.asc,price_id.asc"),
                 ("limit", str(min(page_size, max_events - emitted))),
                 ("timestamp", "lte." + until),
@@ -120,6 +121,10 @@ class SupabaseReader:
 
 
 def to_quote_event(row: dict, asset: dict, ingestion_time: str) -> dict:
+    if row["source"] == "kbs" and (
+        asset["symbol"] not in {"VNINDEX", "VN30"} or asset.get("currency") != "PTS"
+    ):
+        raise ValueError("KBS history requires VNINDEX or VN30 with PTS units")
     record: dict[str, Any] = {
         "price_id": row["price_id"],
         "symbol": asset["symbol"],
@@ -160,16 +165,20 @@ def run(args: argparse.Namespace) -> dict:
     if previous:
         since, until = previous["since"], previous["until"]
         after = tuple(previous["after"]) if previous.get("after") else None
+        # A cursor that already passed older KBS rows cannot expand its source set safely.
+        sources = tuple(previous.get("sources", LEGACY_SOURCES))
         if previous["dry_run"] != args.dry_run:
             raise ValueError("Cannot resume a dry run as a real publish or vice versa")
     else:
+        sources = SOURCES
         until = utc_iso(parse_iso(args.before_utc)) if args.before_utc else utc_iso(now)
         since = utc_iso(parse_iso(args.since_utc)) if args.since_utc else (
             utc_iso(parse_iso(until) - timedelta(days=args.days)) if args.days > 0 else None
         )
         after = None
-    state = previous or {"version": 1, "dry_run": args.dry_run, "since": since, "until": until,
+    state = previous or {"version": 2, "dry_run": args.dry_run, "since": since, "until": until,
                          "after": None, "acknowledged_total": 0, "per_source": {}}
+    state["sources"] = list(sources)
     reader = SupabaseReader(HttpJsonClient(supabase_url, api_key))
     assets = reader.assets()
     contract = EventContract.from_file(Path(__file__).resolve().parents[2] / "data-contracts/events.schema.json")
@@ -180,7 +189,7 @@ def run(args: argparse.Namespace) -> dict:
     atomic_json(checkpoint_path, state)
     try:
         for row in reader.iter_prices(since=since, until=until, after=after,
-                                      page_size=args.page_size, max_events=args.limit):
+                                      page_size=args.page_size, max_events=args.limit, sources=sources):
             asset = assets.get(str(row["asset_id"]))
             if asset is None:
                 raise RuntimeError(f"Unknown market asset for row {row['price_id']}")
@@ -206,6 +215,7 @@ def run(args: argparse.Namespace) -> dict:
               "mode": "validated_only" if args.dry_run else "gateway_accepted",
               "new_records": new_count, "total_acknowledged": state["acknowledged_total"],
               "per_source_total": state["per_source"],
+              "sources": list(sources),
               "since": since, "until": until,
               "elapsed_seconds": round(time.monotonic() - started, 3),
               "note": "Gateway accepted != confirmed Bronze, Spark or MongoDB completion."}

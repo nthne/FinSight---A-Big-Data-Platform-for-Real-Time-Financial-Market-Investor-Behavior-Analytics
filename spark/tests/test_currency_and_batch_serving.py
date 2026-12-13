@@ -1,9 +1,10 @@
 from datetime import UTC, datetime
+import time
 
 import pytest
 from pyspark.sql import functions as F
 
-from serving.batch_publish import build_serving_frames, publish_gold
+from serving.batch_publish import _closed_cutoff, build_serving_frames, publish_gold
 from serving.keys import market_series_key, serving_id
 from spark.jobs.batch.market_batch import build_market_analytics
 from spark.jobs.batch.portfolio_batch import build_portfolio_analytics
@@ -15,6 +16,19 @@ from spark.tests.events import USER1, action, at, quote
 
 
 FX = CurrencySettings(25_000, "2026-10-05", "test-reference", ("coingecko",), "2026-10-05T10:01:00Z")
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="Changing process time zone requires tzset")
+def test_direct_batch_cutoff_uses_driver_zone_for_collected_timestamp(monkeypatch):
+    try:
+        with monkeypatch.context() as env:
+            env.setenv("TZ", "Asia/Ho_Chi_Minh")
+            time.tzset()
+            collected = datetime(2026, 12, 12, 22, 32, 24)
+            assert _closed_cutoff(collected, "1m") == datetime(2026, 12, 12, 15, 32, tzinfo=UTC)
+            assert _closed_cutoff(collected, "5m") == datetime(2026, 12, 12, 15, 30, tzinfo=UTC)
+    finally:
+        time.tzset()
 
 
 def test_index_points_keep_units_in_silver_gold_and_source_pivots(spark):

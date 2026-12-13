@@ -36,6 +36,14 @@ Grafana is available at `http://localhost:3001`. Its admin password comes from `
 
 ## Alert validation
 
+The rule fixture checks the pending, firing and cleared states for the
+ingestion gateway and MongoDB serving alerts. Run it from the repository root
+with a local Prometheus binary:
+
+```bash
+promtool test rules monitoring/alerts/finsight-rules.test.yaml
+```
+
 Load `alerts/finsight-rules.yaml` into `promtool` or the target rule manager and check it before deployment:
 
 ```bash

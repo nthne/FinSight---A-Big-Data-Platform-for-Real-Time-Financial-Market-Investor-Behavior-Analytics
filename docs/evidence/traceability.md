@@ -2,6 +2,10 @@
 
 Statuses are deliberately conservative: **verified** means the named evidence was run; **implemented, runtime pending** means source/configuration exists but the required distributed demonstration has not been captured; **owner pending** means the responsible workstream is absent or incomplete on this branch.
 
+The [12 December milestone validation](milestone-validation-2026-12-12.md)
+adds a local Kafka-to-dashboard trace, Spark optimizer checks, manifest
+validation and alert and restore tests.
+
 | ID | Requirement | Implementation/evidence | Reproducible verification | Status (last updated 2026-11-30) |
 | --- | --- | --- | --- | --- |
 | AC-01 | Three source types enter Kafka | `data-contracts/`, `ingestion/producers/`, `ingestion/kafka/topics.yaml`, `docs/evidence/member-a-ingestion-storage.md` | Ingestion Python/Node suites; topic and producer commands in the Member A runbook | Partial: source boundaries exist, but recorded runtime evidence proves only the market-quote path |
@@ -15,7 +19,7 @@ Statuses are deliberately conservative: **verified** means the named evidence wa
 | AC-09 | Reproducible Kubernetes platform | `deploy/k8s/`, `deploy/README.md`, `tests/platform/` | Manifest suite, DNS smoke, rollout and bounded restart | Static invariants verified; no cluster context, runtime pending |
 | AC-10 | Monitoring covers system and data health | `monitoring/`, `/api/metrics`, `deploy/k8s/monitoring.yaml` | Dashboard/rule validation and controlled alert run | Source/dashboard coverage verified; alert firing pending |
 | AC-11 | Quality/security/performance/recovery evidence | `tests/`, `docs/evidence/quality-security-performance.md`, Person A/C/D evidence | Workstream tests, scale harness and restart scenario | Partial: quality/local evidence exists; full cluster recovery and remaining security audit gates pending |
-| AC-12 | Eleven lessons use the required structure | Section 10 of the project report | Editorial review plus workstream evidence links | Structurally present; Lessons 2, 3, 5, 6, 7, 8 and 11 cite measured evidence; Kubernetes-scale results remain marked pending |
+| AC-12 | Eleven lessons use the required structure | Section 12 of the project report | Editorial review plus workstream evidence links | Structurally present; Lessons 2, 3, 5, 6, 7, 8 and 11 cite measured evidence; Kubernetes-scale results remain marked pending |
 
 ## Person D requirement mapping
 
