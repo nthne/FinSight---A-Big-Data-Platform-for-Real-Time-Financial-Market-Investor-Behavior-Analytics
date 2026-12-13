@@ -49,3 +49,22 @@ test("stays disabled until server secrets are configured", async () => {
   });
   assert.deepEqual(result, { accepted: 0, failed: 0, disabled: true });
 });
+
+import { buildMarketQuoteEvent as localEvent } from "../producers/app_event_producer.ts";
+import { MARKET_FX_REFERENCE, requireMatchingFxReference, coinGeckoObservationTime } from "../../supabase/functions/market-refresh/market-policy.ts";
+
+test("hosted and local events share raw currency and canonical provider identity", async () => {
+  const asset = { symbol: "BTC", currency: "VND", provider_symbol: "bitcoin" };
+  const p = { symbol: "BTC", close: 48000, volume: 123, source: "coingecko", currency: "USD", timestamp: "2026-12-13T18:25:00Z" };
+  const hosted = await buildMarketQuoteEvent(p, asset, "2026-12-13T18:25:10.000Z");
+  const local = localEvent({ ...p, providerSymbol: "bitcoin" }, "2026-12-13T18:26:10.000Z");
+  assert.equal(hosted.event_id, local.event_id);
+  assert.deepEqual(hosted.payload, local.payload);
+  assert.equal(hosted.payload.currency, "USD");
+});
+test("the shared dated FX snapshot rejects drift and missing provider time", () => {
+  assert.equal(requireMatchingFxReference(25829, "2026-11-24", "frankfurter-reference"), MARKET_FX_REFERENCE);
+  assert.throws(() => requireMatchingFxReference(26000, "2026-11-24", "frankfurter-reference"), /FX_REFERENCE_MISMATCH/);
+  assert.equal(coinGeckoObservationTime(1760000000), new Date(1760000000000).toISOString());
+  assert.equal(coinGeckoObservationTime(undefined), null);
+});

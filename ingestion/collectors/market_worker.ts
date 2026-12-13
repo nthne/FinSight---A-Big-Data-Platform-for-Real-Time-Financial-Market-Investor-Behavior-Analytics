@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { requireMatchingFxReference } from "../../supabase/functions/market-refresh/market-policy.ts";
 import { pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/integrations/supabase/types.ts";
@@ -23,6 +24,11 @@ export async function main() {
   if (!gatewayUrl || !gatewayToken) throw new CollectionError("GATEWAY_CONFIG_MISSING");
   if (!Number.isFinite(rate) || rate <= 0 || !process.env.USD_VND_RATE_DATE || !process.env.USD_VND_RATE_SOURCE) {
     throw new CollectionError("FX_REFERENCE_MISSING");
+  }
+  try {
+    requireMatchingFxReference(rate, process.env.USD_VND_RATE_DATE, process.env.USD_VND_RATE_SOURCE);
+  } catch {
+    throw new CollectionError("FX_REFERENCE_MISMATCH");
   }
   const stop = new AbortController();
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());

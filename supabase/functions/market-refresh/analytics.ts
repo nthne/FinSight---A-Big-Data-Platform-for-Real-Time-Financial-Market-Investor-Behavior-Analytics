@@ -4,6 +4,7 @@ export type AnalyticsPrice = {
   source: string;
   volume?: number | null;
   timestamp?: string;
+  currency?: string;
 };
 
 export type AnalyticsAsset = {
@@ -33,22 +34,23 @@ export async function buildMarketQuoteEvent(
   ingestionTime: string,
 ) {
   const source = price.source.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_");
-  const eventTime = price.timestamp ?? ingestionTime;
+  const eventTime = new Date(price.timestamp ?? ingestionTime).toISOString();
+  const symbol = asset.symbol.trim().toUpperCase();
   const payload: Record<string, string | number> = {
     close_price: price.close,
-    currency: asset.currency?.toUpperCase() ?? "VND",
+    currency: price.currency?.toUpperCase() ?? asset.currency?.toUpperCase() ?? "VND",
   };
   if (Number.isFinite(price.volume) && Number(price.volume) >= 0) payload.volume = Number(price.volume);
   if (asset.provider_symbol) payload.provider_symbol = asset.provider_symbol;
 
   return {
-    event_id: await stableUuid(`market_quote|${source}|${asset.symbol}|${eventTime}`),
+    event_id: await stableUuid(`market_quote|${source}|${symbol}|${eventTime}`),
     event_type: "market_quote",
     schema_version: "1.0.0",
     source,
     event_time: eventTime,
     ingestion_time: ingestionTime,
-    asset_symbol: asset.symbol.toUpperCase(),
+    asset_symbol: symbol,
     payload,
   };
 }

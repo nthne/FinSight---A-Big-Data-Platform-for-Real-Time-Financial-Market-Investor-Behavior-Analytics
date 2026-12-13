@@ -2,6 +2,7 @@
 !containers/
 !ingestion/
 !src/
+!supabase/
 **/node_modules
 **/__pycache__
 **/*.pyc

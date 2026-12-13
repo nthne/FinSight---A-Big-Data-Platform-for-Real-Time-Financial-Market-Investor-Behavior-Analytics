@@ -371,3 +371,36 @@ docker compose -f deploy/docker-compose.integration.yml -f deploy/docker-compose
 ```
 
 Local-only credentials in the Compose files must never be reused outside a developer machine.
+
+### Dual hosted/local market collection (2026-12-14)
+
+Keep the hosted Supabase schedules enabled for collection while the laptop is off.
+Hosted market-refresh and the Kubernetes collector use the same dated USD/VND
+reference in `supabase/functions/market-refresh/market-policy.ts`: 25,829,
+2026-11-24, frankfurter-reference. It is not a live exchange-rate quote. Keep
+all three Kubernetes currency ConfigMap values equal to this reference. The
+worker rejects a mismatch rather than silently mixing exchange rates.
+
+CoinGecko uses its provider `last_updated_at` timestamp in both collectors.
+The existing unique key (asset_id, timestamp, source) and insert-on-conflict-ignore
+prevent duplicate observations from overwriting existing historical prices.
+Kafka events use canonical provider time and raw currency; stable event IDs
+allow downstream deduplication (not exactly-once transport). Hosted daily
+history backfill inserts missing older points only, and the existing database
+trigger maintains latest prices. Hosted metadata updates match the exact latest
+observation. Old rows have not been retroactively repriced. Distinct provider
+observations and pre-existing timestamp differences remain distinct records.
+
+Update the local collector image only (no full replay, Spark reset, or volume
+deletion). From the repository root with Docker Desktop Kubernetes:
+
+```powershell
+docker build -f containers/collector/Dockerfile -t finsight-collector:fx-sync-20261214 .
+kubectl -n finsight set image deployment/finsight-market-collector collector=finsight-collector:fx-sync-20261214
+kubectl -n finsight rollout status deployment/finsight-market-collector --timeout=300s
+```
+
+Deploy the hosted market-refresh Edge Function with its analytics.ts and
+market-policy.ts dependencies. Changing the reference deliberately requires
+coordinating the hosted function, local collector and Spark replay/lineage
+policy, not changing one live environment independently.

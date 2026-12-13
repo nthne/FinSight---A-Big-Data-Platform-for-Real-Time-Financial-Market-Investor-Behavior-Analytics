@@ -12,7 +12,7 @@ export function supabaseMarketStore(client: SupabaseClient<Database>): MarketSto
     },
     async savePrices(rows) {
       if (!rows.length) return;
-      const { error } = await client.from("market_prices").upsert(rows, { onConflict: "asset_id,timestamp,source" });
+      const { error } = await client.from("market_prices").upsert(rows, { onConflict: "asset_id,timestamp,source", ignoreDuplicates: true });
       if (error) throw new CollectionError("PRICE_STORE_WRITE_FAILED");
     },
   };

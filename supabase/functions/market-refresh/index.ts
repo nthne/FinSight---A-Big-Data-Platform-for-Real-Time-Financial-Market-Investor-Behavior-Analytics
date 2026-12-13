@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.107.0";
 import { publishMarketQuoteEvents } from "./analytics.ts";
+import { MARKET_FX_REFERENCE, coinGeckoObservationTime } from "./market-policy.ts";
 
 type ProviderPrice = {
   symbol: string;
@@ -34,8 +35,6 @@ type MarketAsset = {
   data_source: string | null;
 };
 
-const DEFAULT_USD_VND = 26_000;
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -69,42 +68,53 @@ Deno.serve(async (request) => {
 
     if (error) throw new Error(error.message);
 
-    const activeAssets = (assets ?? []) as MarketAsset[];
+    const activeAssets = ((assets ?? []) as MarketAsset[]).filter((asset) =>
+      !["simulation", "simulated_index", "mock", "seed", "synthetic"].includes(asset.data_source ?? "") && asset.symbol !== "VNRE");
     const includeQuotes = mode === "all" || mode === "quotes";
     const includeBackfill = mode === "all";
     const providerPrices = [
       ...(includeQuotes ? await fetchYahooPrices(activeAssets) : []),
       ...(includeBackfill ? await fetchStooqPrices(activeAssets) : []),
-      ...(await fetchCoinGeckoPrices(activeAssets)),
+      ...(await fetchCoinGeckoPrices(activeAssets, includeBackfill)),
       ...(includeBackfill ? await fetchAlphaVantagePrices(activeAssets, true) : []),
     ];
     const bySymbol = new Map(activeAssets.map((asset) => [asset.symbol, asset]));
-    const usdVnd = await fetchUsdVndRate();
-    const prices = uniqueBySymbol(providerPrices).map((price) =>
-      convertUsdQuoteToVnd(price, bySymbol.get(price.symbol), usdVnd),
+    const rawPrices = uniqueBySymbol(providerPrices);
+    const prices = rawPrices.map((price) =>
+      convertUsdQuoteToVnd(price, bySymbol.get(price.symbol), MARKET_FX_REFERENCE.rate),
     );
     const timestamp = new Date().toISOString();
-    const rows = prices.flatMap((price) => {
+    // Append new observations only. Do not rewrite historical rows with a different FX snapshot.
+    // Current quotes use provider time; daily historical bars remain separate observations.
+    const rowMap = new Map<string, {
+      asset_id: string; timestamp: string; open_price: number | null; high_price: number | null;
+      low_price: number | null; close_price: number; volume: number | null; source: string;
+    }>();
+    for (const price of prices) {
       const asset = bySymbol.get(price.symbol);
-      if (!asset) return [];
-      const history = price.history?.length
-        ? price.history
-        : [{ timestamp: price.timestamp ?? timestamp, close: price.close, volume: price.volume }];
-      return history.map((point) => ({
-        asset_id: asset.asset_id,
-        timestamp: point.timestamp,
-        open_price: point.open ?? null,
-        high_price: point.high ?? null,
-        low_price: point.low ?? null,
-        close_price: point.close,
-        volume: point.volume ?? null,
-        source: price.source,
-      }));
-    });
+      if (!asset) continue;
+      const points: HistoricalPrice[] = includeBackfill
+        ? (price.history ?? []).filter((point) => Date.parse(point.timestamp) < Date.parse(timestamp.slice(0, 10) + "T00:00:00Z"))
+        : [];
+      if (price.timestamp) points.push({ timestamp: price.timestamp, close: price.close, volume: price.volume });
+      for (const point of points) {
+        if (!Number.isFinite(point.close) || point.close <= 0 || !Number.isFinite(Date.parse(point.timestamp))) continue;
+        const time = new Date(point.timestamp).toISOString();
+        const key = asset.asset_id + "|" + time + "|" + price.source;
+        if (rowMap.has(key)) continue; // preserve richer OHLC when a historical bar shares a timestamp
+        rowMap.set(key, {
+          asset_id: asset.asset_id, timestamp: time, open_price: point.open ?? null,
+          high_price: point.high ?? null, low_price: point.low ?? null,
+          close_price: point.close, volume: point.volume ?? null, source: price.source,
+        });
+      }
+    }
+    const rows = [...rowMap.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
     if (rows.length) {
       const { error: insertError } = await supabase.from("market_prices").upsert(rows, {
         onConflict: "asset_id,timestamp,source",
+        ignoreDuplicates: true,
       });
       if (insertError) throw new Error(insertError.message);
     }
@@ -136,15 +146,35 @@ Deno.serve(async (request) => {
       })
       .filter(Boolean);
 
-    if (latestRows.length) {
-      const { error: upsertError } = await supabase.from("latest_prices").upsert(latestRows, {
-        onConflict: "asset_id",
-      });
-      if (upsertError) throw new Error(upsertError.message);
+    // The database's existing market_prices INSERT trigger owns latest price.
+    // Enrich metadata only for the exact current observation; never overwrite a newer quote.
+    for (const row of latestRows) {
+      if (!row) continue;
+      const price = prices.find((item) => item.symbol === row.symbol);
+      const metadata = {
+        ...(price?.changePercent != null ? { change_percent: row.change_percent } : {}),
+        ...(price?.history?.length ? {
+          change_percent_1w: row.change_percent_1w,
+          change_percent_1m: row.change_percent_1m,
+          change_percent_1y: row.change_percent_1y,
+        } : {}),
+        ...(row.high_52w != null ? { high_52w: row.high_52w } : {}),
+        ...(row.low_52w != null ? { low_52w: row.low_52w } : {}),
+        ...(row.beta != null ? { beta: row.beta } : {}),
+      };
+      if (!Object.keys(metadata).length) continue;
+      const { error: updateError } = await supabase.from("latest_prices").update(metadata)
+        .eq("asset_id", row.asset_id).eq("updated_at", row.updated_at)
+        .eq("source", row.source).eq("latest_price", row.latest_price);
+      if (updateError) throw new Error(updateError.message);
     }
 
     const analytics = await publishMarketQuoteEvents({
-      prices,
+      prices: rawPrices.filter((price) => price.timestamp).map((price) => ({
+        ...price,
+        currency: shouldConvertUsdQuote(bySymbol.get(price.symbol)!) ? "USD"
+          : bySymbol.get(price.symbol)?.currency ?? "VND",
+      })),
       assets: bySymbol,
       ingestionTime: timestamp,
       gatewayUrl: Deno.env.get("INGESTION_GATEWAY_URL"),
@@ -152,7 +182,7 @@ Deno.serve(async (request) => {
     });
 
     return Response.json(
-      { ok: true, mode, count: rows.length, analytics, timestamp },
+      { ok: true, mode, count: rows.length, analytics, timestamp, fx_reference: MARKET_FX_REFERENCE },
       { headers: corsHeaders },
     );
   } catch (error) {
@@ -248,21 +278,22 @@ function buildYahooHistory(
     .filter(Boolean) as HistoricalPrice[];
 }
 
-async function fetchCoinGeckoPrices(assets: MarketAsset[]): Promise<ProviderPrice[]> {
+async function fetchCoinGeckoPrices(assets: MarketAsset[], includeBackfill: boolean): Promise<ProviderPrice[]> {
   const crypto = assets.filter(
     (asset) => asset.data_source === "coingecko" && asset.provider_symbol,
   );
   if (!crypto.length) return [];
   const ids = crypto.map((asset) => asset.provider_symbol).join(",");
   const response = await fetchWithMarketHeaders(
-    `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true`,
+    `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true&include_last_updated_at=true`,
   );
   if (!response.ok) return [];
   const json = await response.json();
   const prices: ProviderPrice[] = [];
   for (const asset of crypto) {
     const data = json[asset.provider_symbol!];
-    if (!data?.usd) continue;
+    const observationTime = coinGeckoObservationTime(data?.last_updated_at);
+    if (!data?.usd || !observationTime) continue;
     const changePercent = nullableNumber(data.usd_24h_change);
     const close = Number(data.usd);
     prices.push({
@@ -274,22 +305,12 @@ async function fetchCoinGeckoPrices(assets: MarketAsset[]): Promise<ProviderPric
           ? close / (1 + changePercent / 100)
           : null,
       changePercent,
-      timestamp: new Date().toISOString(),
+      timestamp: observationTime,
       source: "coingecko",
-      history: await fetchCoinGeckoHistory(asset.provider_symbol!),
+      history: includeBackfill ? await fetchCoinGeckoHistory(asset.provider_symbol!) : undefined,
     });
   }
   return prices;
-}
-
-async function fetchUsdVndRate(): Promise<number> {
-  const response = await fetchWithMarketHeaders(
-    "https://query1.finance.yahoo.com/v7/finance/quote?symbols=USDVND%3DX",
-  );
-  if (!response.ok) return DEFAULT_USD_VND;
-  const json = await response.json();
-  const rate = nullableNumber(json?.quoteResponse?.result?.[0]?.regularMarketPrice);
-  return rate && rate > 0 ? rate : DEFAULT_USD_VND;
 }
 
 function convertUsdQuoteToVnd(
@@ -511,19 +532,8 @@ function uniqueBySymbol(prices: ProviderPrice[]) {
       bySymbol.set(price.symbol, price);
       continue;
     }
-    bySymbol.set(price.symbol, {
-      ...existing,
-      close: existing.close ?? price.close,
-      volume: existing.volume ?? price.volume,
-      previousClose: existing.previousClose ?? price.previousClose,
-      changePercent: existing.changePercent ?? price.changePercent,
-      high52w: existing.high52w ?? price.high52w,
-      low52w: existing.low52w ?? price.low52w,
-      beta: existing.beta ?? price.beta,
-      timestamp: existing.timestamp ?? price.timestamp,
-      history: existing.history?.length ? existing.history : price.history,
-      source: existing.history?.length ? existing.source : price.source,
-    });
+    // Keep a quote and its source/history together; fallback providers must not relabel it.
+
   }
   return [...bySymbol.values()];
 }

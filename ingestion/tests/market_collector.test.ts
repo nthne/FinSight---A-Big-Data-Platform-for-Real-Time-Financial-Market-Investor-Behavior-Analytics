@@ -13,7 +13,7 @@ const assets: MarketAsset[] = [
   { asset_id: "vnre", symbol: "VNRE", asset_type: "index", currency: "VND", provider_symbol: "VNRE", data_source: "simulated_index" },
 ];
 const at = "2026-11-25T00:00:00.000Z";
-const prices = { bitcoin: { usd: 60_000, usd_24h_vol: 100 }, ethereum: { usd: 2000, usd_24h_vol: 50 } };
+const prices = { bitcoin: { usd: 60_000, usd_24h_vol: 100, last_updated_at: Date.parse(at) / 1000 }, ethereum: { usd: 2000, usd_24h_vol: 50, last_updated_at: Date.parse(at) / 1000 } };
 const options: CollectionOptions = {
   usdVndRate: 25_000, gatewayUrl: "http://gateway.test", gatewayToken: "never-persist-this-token",
   sleep: async () => {}, fetcher: async () => Response.json(prices),
@@ -29,6 +29,20 @@ test("headless source adapters preserve raw USD and save VND app rows", async ()
   assert.equal(cycle.events.some((event) => event.asset_symbol === "VNRE"), false);
   assert.equal(cycle.sources.simulated_index, undefined);
   assert.deepEqual(cycle.sources.coingecko, { quotes: 2 });
+});
+
+test("repeated polls of the same provider timestamp preserve event and SQL identity", async () => {
+  const first = await prepareMarketCycle(assets, options, at);
+  const next = await prepareMarketCycle(assets, options, "2026-11-25T00:05:00.000Z");
+  assert.deepEqual(first.prices, next.prices);
+  assert.deepEqual(first.events.map(e => e.event_id), next.events.map(e => e.event_id));
+  assert.equal(first.events[0].event_time, at);
+  assert.notEqual(first.events[0].ingestion_time, next.events[0].ingestion_time);
+});
+test("crypto observations without a provider timestamp are not invented", async () => {
+  const cycle = await prepareMarketCycle(assets, { ...options, fetcher: async () => Response.json({ bitcoin: { usd: 60000 } }) }, at);
+  assert.equal(cycle.events.length, 0);
+  assert.equal(cycle.sources.coingecko.error, "MISSING_QUOTES");
 });
 
 test("source retries recover transient failures with bounded attempts", async () => {
@@ -224,11 +238,13 @@ test("collector interval defaults to five minutes and rejects invalid cadence", 
 
 test("Supabase adapter keeps the idempotent price upsert key", async () => {
   let conflict = "";
+  let ignoreDuplicates = false;
   const client = { from: (table: string) => table === "market_assets"
     ? { select: () => ({ eq: async () => ({ data: assets, error: null }) }) }
-    : { upsert: async (_rows: unknown, settings: { onConflict: string }) => { conflict = settings.onConflict; return { error: null }; } } };
+    : { upsert: async (_rows: unknown, settings: { onConflict: string; ignoreDuplicates?: boolean }) => { conflict = settings.onConflict; ignoreDuplicates = settings.ignoreDuplicates === true; return { error: null }; } } };
   const store = supabaseMarketStore(client as never);
   assert.deepEqual(await store.loadAssets(), assets);
   await store.savePrices((await prepareMarketCycle(assets, options, at)).prices);
   assert.equal(conflict, "asset_id,timestamp,source");
+  assert.equal(ignoreDuplicates, true);
 });

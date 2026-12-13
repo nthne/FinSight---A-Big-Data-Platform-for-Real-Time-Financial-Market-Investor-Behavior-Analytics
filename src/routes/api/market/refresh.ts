@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { collectMarketData, errorCode } from "../../../../ingestion/collectors/market_collection.ts";
 import { supabaseMarketStore } from "../../../../ingestion/collectors/supabase_market_store.ts";
+import { MARKET_FX_REFERENCE } from "../../../../supabase/functions/market-refresh/market-policy.ts";
 
 // Manual refresh remains authenticated. The Docker collector owns the schedule.
 export const Route = createFileRoute("/api/market/refresh")({
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/api/market/refresh")({
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const result = await collectMarketData(supabaseMarketStore(supabaseAdmin), {
-            usdVndRate: Number(process.env.USD_VND_RATE),
+            usdVndRate: MARKET_FX_REFERENCE.rate,
             alphaVantageKey: process.env.ALPHA_VANTAGE_API_KEY,
             gatewayUrl: process.env.INGESTION_GATEWAY_URL,
             gatewayToken: process.env.INGESTION_GATEWAY_TOKEN,

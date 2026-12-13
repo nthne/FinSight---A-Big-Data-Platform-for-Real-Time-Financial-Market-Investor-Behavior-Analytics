@@ -9,6 +9,7 @@ RUN npm ci --omit=dev --ignore-scripts \
 COPY ingestion/collectors ingestion/collectors
 COPY ingestion/producers/app_event_producer.ts ingestion/producers/app_event_producer.ts
 COPY src/lib/market-currency.ts src/lib/market-currency.ts
+COPY supabase/functions/market-refresh/market-policy.ts supabase/functions/market-refresh/market-policy.ts
 COPY src/integrations/supabase/types.ts src/integrations/supabase/types.ts
 USER node
 CMD ["node", "--experimental-strip-types", "ingestion/collectors/market_worker.ts"]

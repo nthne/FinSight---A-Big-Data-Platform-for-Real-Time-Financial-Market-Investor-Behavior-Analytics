@@ -1,4 +1,5 @@
 import { quoteInAssetCurrency } from "../../src/lib/market-currency.ts";
+import { coinGeckoObservationTime } from "../../supabase/functions/market-refresh/market-policy.ts";
 import { buildMarketQuoteEvent, publishAppEvent, type FinSightEvent } from "../producers/app_event_producer.ts";
 
 export type MarketAsset = {
@@ -84,12 +85,13 @@ export async function prepareMarketCycle(
   if (crypto.length) {
     try {
       const ids = encodeURIComponent(crypto.map((a) => a.provider_symbol).join(","));
-      const json = await providerJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_vol=true`, options);
+      const json = await providerJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_vol=true&include_last_updated_at=true`, options);
       for (const asset of crypto) {
         const item = json[asset.provider_symbol!];
         const close = Number(item?.usd);
-        if (!Number.isFinite(close) || close <= 0) continue;
-        quotes.push({ asset, close, volume: validVolume(item.usd_24h_vol), source: "coingecko", currency: "USD", timestamp: observedAt });
+        const timestamp = coinGeckoObservationTime(item?.last_updated_at);
+        if (!Number.isFinite(close) || close <= 0 || !timestamp) continue;
+        quotes.push({ asset, close, volume: validVolume(item.usd_24h_vol), source: "coingecko", currency: "USD", timestamp });
       }
       sources.coingecko = { quotes: quotes.filter((q) => q.source === "coingecko").length };
       if (sources.coingecko.quotes < crypto.length) sources.coingecko.error = "MISSING_QUOTES";
