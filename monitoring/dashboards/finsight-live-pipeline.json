@@ -2,7 +2,7 @@
   "title": "FinSight Live Pipeline",
   "uid": "finsight-live-pipeline",
   "schemaVersion": 41,
-  "version": 2,
+  "version": 3,
   "refresh": "5s",
   "tags": [
     "finsight",
@@ -16,7 +16,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "FinSight live trace - isolated probe",
+      "title": "01 | Live event journey - measured evidence",
       "type": "canvas",
       "pluginVersion": "12.2.0",
       "datasource": {
@@ -27,7 +27,7 @@
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 12
+        "h": 20
       },
       "targets": [
         {
@@ -36,7 +36,7 @@
             "type": "prometheus",
             "uid": "PROMETHEUS"
           },
-          "expr": "label_replace((sum(finsight_demo_sent and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Sent\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_accepted and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Accepted\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_rejected and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Rejected\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_kafka_quotes and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Kafka copies\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Invalid in market\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_dlq and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"DLQ records\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_bronze_rows and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Bronze rows\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_spark_quotes and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Unique quotes\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"MongoDB verified\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"API verified\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Duplicate blocked\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Invalid blocked\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_finished and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Finished\", \"__name__\", \".*\")",
+          "expr": "label_replace((sum(finsight_demo_sent and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Sent\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_accepted and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Accepted\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_rejected and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Rejected\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_kafka_quotes and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Kafka copies\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Invalid in market\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_dlq and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"DLQ records\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_bronze_rows and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Bronze rows\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_spark_quotes and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Unique quotes\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"MongoDB\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Analytics API\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Duplicate blocked\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Invalid blocked\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_finished and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Finished\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_normal_http and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Normal HTTP\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_duplicate_http and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Duplicate HTTP\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_invalid_http and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Invalid HTTP\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_spark_offsets_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Spark offsets\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_api_http and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"API HTTP\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_api_reason and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"API reason\", \"__name__\", \".*\")",
           "legendFormat": "{{stage}}",
           "instant": true,
           "range": false,
@@ -80,7 +80,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "MongoDB verified"
+              "options": "MongoDB"
             },
             "properties": [
               {
@@ -92,17 +92,17 @@
                       "0": {
                         "text": "Not verified",
                         "color": "red",
-                        "index": 1
+                        "index": 0
                       },
                       "1": {
                         "text": "Verified",
                         "color": "green",
-                        "index": 2
+                        "index": 1
                       },
                       "-1": {
                         "text": "Pending",
                         "color": "gray",
-                        "index": 0
+                        "index": 2
                       }
                     }
                   }
@@ -113,7 +113,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "API verified"
+              "options": "Analytics API"
             },
             "properties": [
               {
@@ -125,50 +125,22 @@
                       "0": {
                         "text": "Not verified",
                         "color": "red",
-                        "index": 1
+                        "index": 0
                       },
                       "1": {
                         "text": "Verified",
                         "color": "green",
-                        "index": 2
-                      },
-                      "-1": {
-                        "text": "Pending",
-                        "color": "gray",
-                        "index": 0
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Invalid blocked"
-            },
-            "properties": [
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "0": {
-                        "text": "Not verified",
-                        "color": "red",
                         "index": 1
                       },
-                      "1": {
-                        "text": "Verified",
-                        "color": "green",
-                        "index": 2
-                      },
                       "-1": {
                         "text": "Pending",
                         "color": "gray",
-                        "index": 0
+                        "index": 2
+                      },
+                      "-2": {
+                        "text": "Not requested",
+                        "color": "gray",
+                        "index": 3
                       }
                     }
                   }
@@ -191,17 +163,17 @@
                       "0": {
                         "text": "Not verified",
                         "color": "red",
-                        "index": 1
+                        "index": 0
                       },
                       "1": {
                         "text": "Verified",
                         "color": "green",
-                        "index": 2
+                        "index": 1
                       },
                       "-1": {
                         "text": "Pending",
                         "color": "gray",
-                        "index": 0
+                        "index": 2
                       }
                     }
                   }
@@ -212,7 +184,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Finished"
+              "options": "Invalid blocked"
             },
             "properties": [
               {
@@ -222,19 +194,342 @@
                     "type": "value",
                     "options": {
                       "0": {
-                        "text": "Running",
-                        "color": "blue",
-                        "index": 1
+                        "text": "Not verified",
+                        "color": "red",
+                        "index": 0
                       },
                       "1": {
-                        "text": "Finished",
-                        "color": "blue",
-                        "index": 2
+                        "text": "Verified",
+                        "color": "green",
+                        "index": 1
                       },
                       "-1": {
                         "text": "Pending",
                         "color": "gray",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Normal HTTP"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "200": {
+                        "text": "200 OK",
+                        "color": "green",
                         "index": 0
+                      },
+                      "202": {
+                        "text": "202 Accepted",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "401": {
+                        "text": "401 Unauthorized",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "403": {
+                        "text": "403 Forbidden",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "422": {
+                        "text": "422 Rejected",
+                        "color": "red",
+                        "index": 4
+                      },
+                      "500": {
+                        "text": "500 Error",
+                        "color": "red",
+                        "index": 5
+                      },
+                      "503": {
+                        "text": "503 Unavailable",
+                        "color": "red",
+                        "index": 6
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 7
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duplicate HTTP"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "200": {
+                        "text": "200 OK",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "202": {
+                        "text": "202 Accepted",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "401": {
+                        "text": "401 Unauthorized",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "403": {
+                        "text": "403 Forbidden",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "422": {
+                        "text": "422 Rejected",
+                        "color": "red",
+                        "index": 4
+                      },
+                      "500": {
+                        "text": "500 Error",
+                        "color": "red",
+                        "index": 5
+                      },
+                      "503": {
+                        "text": "503 Unavailable",
+                        "color": "red",
+                        "index": 6
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 7
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Invalid HTTP"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "200": {
+                        "text": "200 OK",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "202": {
+                        "text": "202 Accepted",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "401": {
+                        "text": "401 Unauthorized",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "403": {
+                        "text": "403 Forbidden",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "422": {
+                        "text": "422 Rejected",
+                        "color": "red",
+                        "index": 4
+                      },
+                      "500": {
+                        "text": "500 Error",
+                        "color": "red",
+                        "index": 5
+                      },
+                      "503": {
+                        "text": "503 Unavailable",
+                        "color": "red",
+                        "index": 6
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 7
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Spark offsets"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Not verified",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Verified",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "API HTTP"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "200": {
+                        "text": "200 OK",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "202": {
+                        "text": "202 Accepted",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "401": {
+                        "text": "401 Unauthorized",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "403": {
+                        "text": "403 Forbidden",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "422": {
+                        "text": "422 Rejected",
+                        "color": "red",
+                        "index": 4
+                      },
+                      "500": {
+                        "text": "500 Error",
+                        "color": "red",
+                        "index": 5
+                      },
+                      "503": {
+                        "text": "503 Unavailable",
+                        "color": "red",
+                        "index": 6
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 7
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "API reason"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "No token",
+                        "color": "gray",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Matched",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "Auth failed",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "HTTP error",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "4": {
+                        "text": "No match",
+                        "color": "orange",
+                        "index": 4
+                      },
+                      "5": {
+                        "text": "Network/JSON",
+                        "color": "red",
+                        "index": 5
+                      },
+                      "6": {
+                        "text": "Wait for Spark",
+                        "color": "gray",
+                        "index": 6
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 7
                       }
                     }
                   }
@@ -262,8 +557,8 @@
               "name": "header",
               "type": "text",
               "placement": {
-                "left": 10,
-                "top": 5,
+                "left": 8,
+                "top": 4,
                 "width": 800,
                 "height": 26,
                 "rotation": 0
@@ -274,13 +569,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "LIVE SPEED PATH | measured demo evidence",
+                  "fixed": "01  INPUT REQUESTS | same ID A and quote Q",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#a9d9f7"
+                  "fixed": "#b8dbf6"
                 },
-                "size": 18,
+                "size": 17,
                 "align": "center",
                 "valign": "middle"
               },
@@ -297,13 +592,13 @@
               }
             },
             {
-              "name": "label-Sent",
+              "name": "card-Normal HTTP",
               "type": "text",
               "placement": {
-                "left": 10,
-                "top": 42,
-                "width": 114,
-                "height": 25,
+                "left": 8,
+                "top": 35,
+                "width": 254,
+                "height": 24,
                 "rotation": 0
               },
               "constraint": {
@@ -312,11 +607,49 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Requests sent",
+                  "fixed": "NORMAL | A / Q",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#e3ebf4"
+                  "fixed": "#ffffff"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#153a30"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#39a678"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "detail-Normal HTTP",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 60,
+                "width": 254,
+                "height": 20,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Valid market quote",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#d6dfe9"
                 },
                 "size": 12,
                 "align": "center",
@@ -324,7 +657,7 @@
               },
               "background": {
                 "color": {
-                  "fixed": "transparent"
+                  "fixed": "#153a30"
                 }
               },
               "border": {
@@ -335,13 +668,13 @@
               }
             },
             {
-              "name": "Sent",
+              "name": "metric-Normal HTTP",
               "type": "metric-value",
               "placement": {
-                "left": 10,
-                "top": 69,
-                "width": 114,
-                "height": 42,
+                "left": 8,
+                "top": 81,
+                "width": 254,
+                "height": 34,
                 "rotation": 0
               },
               "constraint": {
@@ -350,7 +683,7 @@
               },
               "config": {
                 "text": {
-                  "field": "Sent",
+                  "field": "Normal HTTP",
                   "mode": "field",
                   "fixed": ""
                 },
@@ -363,24 +696,24 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#263343"
+                  "fixed": "#153a30"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#52657c"
+                  "fixed": "#39a678"
                 },
                 "width": 1
               }
             },
             {
-              "name": "arrow-0",
+              "name": "card-Duplicate HTTP",
               "type": "text",
               "placement": {
-                "left": 124,
-                "top": 70,
-                "width": 20,
-                "height": 36,
+                "left": 278,
+                "top": 35,
+                "width": 254,
+                "height": 24,
                 "rotation": 0
               },
               "constraint": {
@@ -389,36 +722,36 @@
               },
               "config": {
                 "text": {
-                  "fixed": ">",
+                  "fixed": "DUPLICATE | A / Q",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#8297ad"
+                  "fixed": "#ffffff"
                 },
-                "size": 18,
+                "size": 14,
                 "align": "center",
                 "valign": "middle"
               },
               "background": {
                 "color": {
-                  "fixed": "transparent"
+                  "fixed": "#3c3020"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "transparent"
+                  "fixed": "#c89a54"
                 },
-                "width": 0
+                "width": 1
               }
             },
             {
-              "name": "label-Accepted",
+              "name": "detail-Duplicate HTTP",
               "type": "text",
               "placement": {
-                "left": 145,
-                "top": 42,
-                "width": 114,
-                "height": 25,
+                "left": 278,
+                "top": 60,
+                "width": 254,
+                "height": 20,
                 "rotation": 0
               },
               "constraint": {
@@ -427,11 +760,11 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Gateway accepted",
+                  "fixed": "Exact copy of request 1",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#e3ebf4"
+                  "fixed": "#d6dfe9"
                 },
                 "size": 12,
                 "align": "center",
@@ -439,7 +772,7 @@
               },
               "background": {
                 "color": {
-                  "fixed": "transparent"
+                  "fixed": "#3c3020"
                 }
               },
               "border": {
@@ -450,13 +783,13 @@
               }
             },
             {
-              "name": "Accepted",
+              "name": "metric-Duplicate HTTP",
               "type": "metric-value",
               "placement": {
-                "left": 145,
-                "top": 69,
-                "width": 114,
-                "height": 42,
+                "left": 278,
+                "top": 81,
+                "width": 254,
+                "height": 34,
                 "rotation": 0
               },
               "constraint": {
@@ -465,7 +798,7 @@
               },
               "config": {
                 "text": {
-                  "field": "Accepted",
+                  "field": "Duplicate HTTP",
                   "mode": "field",
                   "fixed": ""
                 },
@@ -478,24 +811,24 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#263343"
+                  "fixed": "#3c3020"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#52657c"
+                  "fixed": "#c89a54"
                 },
                 "width": 1
               }
             },
             {
-              "name": "arrow-1",
+              "name": "card-Invalid HTTP",
               "type": "text",
               "placement": {
-                "left": 259,
-                "top": 70,
-                "width": 20,
-                "height": 36,
+                "left": 548,
+                "top": 35,
+                "width": 254,
+                "height": 24,
                 "rotation": 0
               },
               "constraint": {
@@ -504,36 +837,36 @@
               },
               "config": {
                 "text": {
-                  "fixed": ">",
+                  "fixed": "INVALID | missing A / Q",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#8297ad"
+                  "fixed": "#ffffff"
                 },
-                "size": 18,
+                "size": 14,
                 "align": "center",
                 "valign": "middle"
               },
               "background": {
                 "color": {
-                  "fixed": "transparent"
+                  "fixed": "#40252d"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "transparent"
+                  "fixed": "#dc6575"
                 },
-                "width": 0
+                "width": 1
               }
             },
             {
-              "name": "label-Kafka copies",
+              "name": "detail-Invalid HTTP",
               "type": "text",
               "placement": {
-                "left": 280,
-                "top": 42,
-                "width": 114,
-                "height": 25,
+                "left": 548,
+                "top": 60,
+                "width": 254,
+                "height": 20,
                 "rotation": 0
               },
               "constraint": {
@@ -542,11 +875,11 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Kafka copies",
+                  "fixed": "Required event_id removed",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#e3ebf4"
+                  "fixed": "#d6dfe9"
                 },
                 "size": 12,
                 "align": "center",
@@ -554,7 +887,7 @@
               },
               "background": {
                 "color": {
-                  "fixed": "transparent"
+                  "fixed": "#40252d"
                 }
               },
               "border": {
@@ -565,13 +898,13 @@
               }
             },
             {
-              "name": "Kafka copies",
+              "name": "metric-Invalid HTTP",
               "type": "metric-value",
               "placement": {
-                "left": 280,
-                "top": 69,
-                "width": 114,
-                "height": 42,
+                "left": 548,
+                "top": 81,
+                "width": 254,
+                "height": 34,
                 "rotation": 0
               },
               "constraint": {
@@ -580,7 +913,7 @@
               },
               "config": {
                 "text": {
-                  "field": "Kafka copies",
+                  "field": "Invalid HTTP",
                   "mode": "field",
                   "fixed": ""
                 },
@@ -593,369 +926,24 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#263343"
+                  "fixed": "#40252d"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#52657c"
+                  "fixed": "#dc6575"
                 },
                 "width": 1
               }
             },
             {
-              "name": "arrow-2",
+              "name": "gateway-heading",
               "type": "text",
               "placement": {
-                "left": 394,
-                "top": 70,
-                "width": 20,
-                "height": 36,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": ">",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#8297ad"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "label-Unique quotes",
-              "type": "text",
-              "placement": {
-                "left": 415,
-                "top": 42,
-                "width": 114,
-                "height": 25,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "Spark unique",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#e3ebf4"
-                },
-                "size": 12,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "Unique quotes",
-              "type": "metric-value",
-              "placement": {
-                "left": 415,
-                "top": 69,
-                "width": 114,
-                "height": 42,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "field": "Unique quotes",
-                  "mode": "field",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#f5f7fa"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "#263343"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "#52657c"
-                },
-                "width": 1
-              }
-            },
-            {
-              "name": "arrow-3",
-              "type": "text",
-              "placement": {
-                "left": 529,
-                "top": 70,
-                "width": 20,
-                "height": 36,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": ">",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#8297ad"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "label-MongoDB verified",
-              "type": "text",
-              "placement": {
-                "left": 550,
-                "top": 42,
-                "width": 114,
-                "height": 25,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "MongoDB",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#e3ebf4"
-                },
-                "size": 12,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "MongoDB verified",
-              "type": "metric-value",
-              "placement": {
-                "left": 550,
-                "top": 69,
-                "width": 114,
-                "height": 42,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "field": "MongoDB verified",
-                  "mode": "field",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#f5f7fa"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "#263343"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "#52657c"
-                },
-                "width": 1
-              }
-            },
-            {
-              "name": "arrow-4",
-              "type": "text",
-              "placement": {
-                "left": 664,
-                "top": 70,
-                "width": 20,
-                "height": 36,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": ">",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#8297ad"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "label-API verified",
-              "type": "text",
-              "placement": {
-                "left": 685,
-                "top": 42,
-                "width": 114,
-                "height": 25,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "Analytics API",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#e3ebf4"
-                },
-                "size": 12,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "API verified",
-              "type": "metric-value",
-              "placement": {
-                "left": 685,
-                "top": 69,
-                "width": 114,
-                "height": 42,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "field": "API verified",
-                  "mode": "field",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#f5f7fa"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "#263343"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "#52657c"
-                },
-                "width": 1
-              }
-            },
-            {
-              "name": "header-errors",
-              "type": "text",
-              "placement": {
-                "left": 10,
-                "top": 131,
+                "left": 8,
+                "top": 130,
                 "width": 800,
-                "height": 25,
+                "height": 23,
                 "rotation": 0
               },
               "constraint": {
@@ -964,11 +952,11 @@
               },
               "config": {
                 "text": {
-                  "fixed": "ERROR HANDLING AND STORAGE",
+                  "fixed": "02  GATEWAY | schema validation",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#a9d9f7"
+                  "fixed": "#b8dbf6"
                 },
                 "size": 16,
                 "align": "center",
@@ -987,13 +975,13 @@
               }
             },
             {
-              "name": "label-Rejected",
+              "name": "title-Sent",
               "type": "text",
               "placement": {
-                "left": 10,
-                "top": 161,
-                "width": 114,
-                "height": 25,
+                "left": 8,
+                "top": 158,
+                "width": 152,
+                "height": 22,
                 "rotation": 0
               },
               "constraint": {
@@ -1002,11 +990,11 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Gateway rejected",
+                  "fixed": "Total sent",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#e3ebf4"
+                  "fixed": "#e2ebf4"
                 },
                 "size": 12,
                 "align": "center",
@@ -1025,13 +1013,167 @@
               }
             },
             {
-              "name": "Rejected",
+              "name": "metric-Sent",
               "type": "metric-value",
               "placement": {
-                "left": 10,
-                "top": 188,
-                "width": 114,
-                "height": 42,
+                "left": 8,
+                "top": 181,
+                "width": 152,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Sent",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#233346"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-Accepted",
+              "type": "text",
+              "placement": {
+                "left": 171,
+                "top": 158,
+                "width": 152,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Accepted requests",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-Accepted",
+              "type": "metric-value",
+              "placement": {
+                "left": 171,
+                "top": 181,
+                "width": 152,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Accepted",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#153a30"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#39a678"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-Rejected",
+              "type": "text",
+              "placement": {
+                "left": 334,
+                "top": 158,
+                "width": 152,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Rejected requests",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-Rejected",
+              "type": "metric-value",
+              "placement": {
+                "left": 334,
+                "top": 181,
+                "width": 152,
+                "height": 37,
                 "rotation": 0
               },
               "constraint": {
@@ -1047,30 +1189,30 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 18,
+                "size": 16,
                 "align": "center",
                 "valign": "middle"
               },
               "background": {
                 "color": {
-                  "fixed": "#263343"
+                  "fixed": "#40252d"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#52657c"
+                  "fixed": "#dc6575"
                 },
                 "width": 1
               }
             },
             {
-              "name": "label-DLQ records",
+              "name": "title-Invalid in market",
               "type": "text",
               "placement": {
-                "left": 145,
-                "top": 161,
-                "width": 114,
-                "height": 25,
+                "left": 497,
+                "top": 158,
+                "width": 152,
+                "height": 22,
                 "rotation": 0
               },
               "constraint": {
@@ -1079,11 +1221,11 @@
               },
               "config": {
                 "text": {
-                  "fixed": "DLQ records",
+                  "fixed": "Invalid in business topic",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#e3ebf4"
+                  "fixed": "#e2ebf4"
                 },
                 "size": 12,
                 "align": "center",
@@ -1102,13 +1244,13 @@
               }
             },
             {
-              "name": "DLQ records",
+              "name": "metric-Invalid in market",
               "type": "metric-value",
               "placement": {
-                "left": 145,
-                "top": 188,
-                "width": 114,
-                "height": 42,
+                "left": 497,
+                "top": 181,
+                "width": 152,
+                "height": 37,
                 "rotation": 0
               },
               "constraint": {
@@ -1117,37 +1259,37 @@
               },
               "config": {
                 "text": {
-                  "field": "DLQ records",
+                  "field": "Invalid in market",
                   "mode": "field",
                   "fixed": ""
                 },
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 18,
+                "size": 16,
                 "align": "center",
                 "valign": "middle"
               },
               "background": {
                 "color": {
-                  "fixed": "#263343"
+                  "fixed": "#40252d"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#52657c"
+                  "fixed": "#dc6575"
                 },
                 "width": 1
               }
             },
             {
-              "name": "label-Invalid blocked",
+              "name": "title-Invalid blocked",
               "type": "text",
               "placement": {
-                "left": 280,
-                "top": 161,
-                "width": 114,
-                "height": 25,
+                "left": 660,
+                "top": 158,
+                "width": 148,
+                "height": 22,
                 "rotation": 0
               },
               "constraint": {
@@ -1156,11 +1298,11 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Invalid blocked",
+                  "fixed": "Schema protection",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#e3ebf4"
+                  "fixed": "#e2ebf4"
                 },
                 "size": 12,
                 "align": "center",
@@ -1179,13 +1321,13 @@
               }
             },
             {
-              "name": "Invalid blocked",
+              "name": "metric-Invalid blocked",
               "type": "metric-value",
               "placement": {
-                "left": 280,
-                "top": 188,
-                "width": 114,
-                "height": 42,
+                "left": 660,
+                "top": 181,
+                "width": 148,
+                "height": 37,
                 "rotation": 0
               },
               "constraint": {
@@ -1201,259 +1343,28 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 18,
+                "size": 16,
                 "align": "center",
                 "valign": "middle"
               },
               "background": {
                 "color": {
-                  "fixed": "#263343"
+                  "fixed": "#40252d"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#52657c"
+                  "fixed": "#dc6575"
                 },
                 "width": 1
               }
             },
             {
-              "name": "label-Duplicate blocked",
+              "name": "kafka-heading",
               "type": "text",
               "placement": {
-                "left": 415,
-                "top": 161,
-                "width": 114,
-                "height": 25,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "Duplicate blocked",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#e3ebf4"
-                },
-                "size": 12,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "Duplicate blocked",
-              "type": "metric-value",
-              "placement": {
-                "left": 415,
-                "top": 188,
-                "width": 114,
-                "height": 42,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "field": "Duplicate blocked",
-                  "mode": "field",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#f5f7fa"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "#263343"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "#52657c"
-                },
-                "width": 1
-              }
-            },
-            {
-              "name": "label-Bronze rows",
-              "type": "text",
-              "placement": {
-                "left": 550,
-                "top": 161,
-                "width": 114,
-                "height": 25,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "Bronze raw rows",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#e3ebf4"
-                },
-                "size": 12,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "Bronze rows",
-              "type": "metric-value",
-              "placement": {
-                "left": 550,
-                "top": 188,
-                "width": 114,
-                "height": 42,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "field": "Bronze rows",
-                  "mode": "field",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#f5f7fa"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "#263343"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "#52657c"
-                },
-                "width": 1
-              }
-            },
-            {
-              "name": "label-Finished",
-              "type": "text",
-              "placement": {
-                "left": 685,
-                "top": 161,
-                "width": 114,
-                "height": 25,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "Probe finished",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#e3ebf4"
-                },
-                "size": 12,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "Finished",
-              "type": "metric-value",
-              "placement": {
-                "left": 685,
-                "top": 188,
-                "width": 114,
-                "height": 42,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "field": "Finished",
-                  "mode": "field",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#f5f7fa"
-                },
-                "size": 18,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "#263343"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "#52657c"
-                },
-                "width": 1
-              }
-            },
-            {
-              "name": "legend",
-              "type": "text",
-              "placement": {
-                "left": 10,
-                "top": 250,
+                "left": 8,
+                "top": 242,
                 "width": 800,
                 "height": 24,
                 "rotation": 0
@@ -1464,11 +1375,203 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Pending = no current evidence | Verified = actual matching result",
+                  "fixed": "03  KAFKA | accepted records vs dead letters",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#c7d0dd"
+                  "fixed": "#b8dbf6"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "topic-good",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 272,
+                "width": 390,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "market-quotes | A/Q + A/Q",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#a5e6be"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#153a30"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#39a678"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "metric-Kafka copies",
+              "type": "metric-value",
+              "placement": {
+                "left": 8,
+                "top": 298,
+                "width": 390,
+                "height": 34,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Kafka copies",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 17,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#153a30"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#39a678"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "topic-bad",
+              "type": "text",
+              "placement": {
+                "left": 414,
+                "top": 272,
+                "width": 394,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "dead-letter-events | missing A / Q",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#ffc0c8"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#40252d"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#dc6575"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "metric-DLQ records",
+              "type": "metric-value",
+              "placement": {
+                "left": 414,
+                "top": 298,
+                "width": 394,
+                "height": 34,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "DLQ records",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 17,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#40252d"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#dc6575"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "next-1",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 337,
+                "width": 390,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "v  market-quotes only",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#91a6ba"
                 },
                 "size": 13,
                 "align": "center",
@@ -1487,11 +1590,49 @@
               }
             },
             {
-              "name": "note",
+              "name": "next-2",
               "type": "text",
               "placement": {
-                "left": 10,
-                "top": 278,
+                "left": 414,
+                "top": 337,
+                "width": 394,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "STOP | invalid record excluded from business topic if verified",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#ffc0c8"
+                },
+                "size": 11,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "spark-heading",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 365,
                 "width": 800,
                 "height": 24,
                 "rotation": 0
@@ -1502,11 +1643,779 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Batch branch: Kafka > Bronze > Spark Batch > Silver/Gold > Lambda cutoff",
+                  "fixed": "04  PROCESS AND STORE | Spark and MinIO",
                   "mode": "fixed"
                 },
                 "color": {
-                  "fixed": "#c7d0dd"
+                  "fixed": "#b8dbf6"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "title-Unique quotes",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 395,
+                "width": 190,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Spark unique quotes",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-Unique quotes",
+              "type": "metric-value",
+              "placement": {
+                "left": 8,
+                "top": 418,
+                "width": 190,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Unique quotes",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#153a30"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#39a678"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-Spark offsets",
+              "type": "text",
+              "placement": {
+                "left": 210,
+                "top": 395,
+                "width": 190,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Both copies consumed",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-Spark offsets",
+              "type": "metric-value",
+              "placement": {
+                "left": 210,
+                "top": 418,
+                "width": 190,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Spark offsets",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#233346"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-Duplicate blocked",
+              "type": "text",
+              "placement": {
+                "left": 412,
+                "top": 395,
+                "width": 190,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Duplicate removed",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-Duplicate blocked",
+              "type": "metric-value",
+              "placement": {
+                "left": 412,
+                "top": 418,
+                "width": 190,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Duplicate blocked",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#3c3020"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#c89a54"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-Bronze rows",
+              "type": "text",
+              "placement": {
+                "left": 614,
+                "top": 395,
+                "width": 194,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Bronze raw rows",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-Bronze rows",
+              "type": "metric-value",
+              "placement": {
+                "left": 614,
+                "top": 418,
+                "width": 194,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Bronze rows",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#233346"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "spark-note",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 461,
+                "width": 800,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Dedup by event_id within watermark | Bronze retains raw evidence separately",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#91a6ba"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "serve-heading",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 490,
+                "width": 800,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "05  SERVING | actual matching output",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#b8dbf6"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "title-MongoDB",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 520,
+                "width": 190,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "MongoDB speed result",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-MongoDB",
+              "type": "metric-value",
+              "placement": {
+                "left": 8,
+                "top": 543,
+                "width": 190,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "MongoDB",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#153a30"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#39a678"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-Analytics API",
+              "type": "text",
+              "placement": {
+                "left": 210,
+                "top": 520,
+                "width": 190,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Analytics API match",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-Analytics API",
+              "type": "metric-value",
+              "placement": {
+                "left": 210,
+                "top": 543,
+                "width": 190,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Analytics API",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#233346"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-API HTTP",
+              "type": "text",
+              "placement": {
+                "left": 412,
+                "top": 520,
+                "width": 190,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "API HTTP status",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-API HTTP",
+              "type": "metric-value",
+              "placement": {
+                "left": 412,
+                "top": 543,
+                "width": 190,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "API HTTP",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#233346"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "title-API reason",
+              "type": "text",
+              "placement": {
+                "left": 614,
+                "top": 520,
+                "width": 194,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "API diagnostic",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e2ebf4"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "metric-API reason",
+              "type": "metric-value",
+              "placement": {
+                "left": 614,
+                "top": 543,
+                "width": 194,
+                "height": 37,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "API reason",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#233346"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "footer",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 587,
+                "width": 800,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "A and Q are aliases for generated UUIDs printed in the terminal.",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#91a6ba"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "footer2",
+              "type": "text",
+              "placement": {
+                "left": 8,
+                "top": 610,
+                "width": 800,
+                "height": 22,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Colors identify routes, not success. Pending = no evidence.",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#91a6ba"
                 },
                 "size": 12,
                 "align": "center",
@@ -1547,7 +2456,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -1637,7 +2546,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 12,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -1727,7 +2636,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -1809,7 +2718,7 @@
     },
     {
       "id": 5,
-      "title": "Analytics API match (optional)",
+      "title": "Analytics API (authenticated)",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1817,7 +2726,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 12,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -1846,17 +2755,22 @@
                 "0": {
                   "text": "Not verified",
                   "color": "red",
-                  "index": 1
+                  "index": 0
                 },
                 "1": {
                   "text": "Verified",
                   "color": "green",
-                  "index": 2
+                  "index": 1
                 },
                 "-1": {
                   "text": "Pending",
                   "color": "gray",
-                  "index": 0
+                  "index": 2
+                },
+                "-2": {
+                  "text": "Not requested",
+                  "color": "gray",
+                  "index": 3
                 }
               }
             }
@@ -1907,7 +2821,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 24,
         "w": 6,
         "h": 4
       },
@@ -1983,7 +2897,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 16,
+        "y": 24,
         "w": 6,
         "h": 4
       },
@@ -2059,7 +2973,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 24,
         "w": 6,
         "h": 4
       },
@@ -2135,7 +3049,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 16,
+        "y": 24,
         "w": 6,
         "h": 4
       },
@@ -2203,7 +3117,7 @@
     },
     {
       "id": 10,
-      "title": "Batch age",
+      "title": "Last published batch age",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -2211,7 +3125,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 28,
         "w": 6,
         "h": 4
       },
@@ -2232,7 +3146,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "noValue": "No data",
+          "noValue": "No metadata",
           "mappings": [
             {
               "type": "value",
@@ -2275,11 +3189,12 @@
         "colorMode": "value",
         "graphMode": "none",
         "textMode": "auto"
-      }
+      },
+      "description": "Requires real kind=batch_run metadata. No metadata is not zero. Run --check-batch or restore the verified audit record."
     },
     {
       "id": 11,
-      "title": "Batch input rows",
+      "title": "Last batch input rows",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -2287,7 +3202,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 20,
+        "y": 28,
         "w": 6,
         "h": 4
       },
@@ -2308,7 +3223,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
-          "noValue": "No data",
+          "noValue": "No metadata",
           "mappings": [
             {
               "type": "value",
@@ -2351,11 +3266,12 @@
         "colorMode": "value",
         "graphMode": "none",
         "textMode": "auto"
-      }
+      },
+      "description": "Requires real kind=batch_run metadata. No metadata is not zero. Run --check-batch or restore the verified audit record."
     },
     {
       "id": 12,
-      "title": "Batch Silver rows",
+      "title": "Last batch Silver rows",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -2363,7 +3279,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 28,
         "w": 6,
         "h": 4
       },
@@ -2384,7 +3300,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
-          "noValue": "No data",
+          "noValue": "No metadata",
           "mappings": [
             {
               "type": "value",
@@ -2427,7 +3343,8 @@
         "colorMode": "value",
         "graphMode": "none",
         "textMode": "auto"
-      }
+      },
+      "description": "Requires real kind=batch_run metadata. No metadata is not zero. Run --check-batch or restore the verified audit record."
     },
     {
       "id": 13,
@@ -2439,7 +3356,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 20,
+        "y": 28,
         "w": 6,
         "h": 4
       },
@@ -2515,7 +3432,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 32,
         "w": 12,
         "h": 4
       },
@@ -2591,7 +3508,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 24,
+        "y": 32,
         "w": 12,
         "h": 4
       },
@@ -2638,6 +3555,287 @@
               {
                 "value": 0,
                 "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 16,
+      "title": "API diagnostic",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 8,
+        "h": 4
+      },
+      "description": "No token: --verify-api. No match: inspect exact window and cutoff.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "sum(finsight_demo_api_reason and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)",
+          "legendFormat": "API diagnostic",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No token",
+                  "color": "gray",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Matched",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Auth failed",
+                  "color": "red",
+                  "index": 2
+                },
+                "3": {
+                  "text": "HTTP error",
+                  "color": "red",
+                  "index": 3
+                },
+                "4": {
+                  "text": "No match",
+                  "color": "orange",
+                  "index": 4
+                },
+                "5": {
+                  "text": "Network/JSON",
+                  "color": "red",
+                  "index": 5
+                },
+                "6": {
+                  "text": "Wait for Spark",
+                  "color": "gray",
+                  "index": 6
+                },
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 7
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 17,
+      "title": "Spark consumed both copies",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 36,
+        "w": 8,
+        "h": 4
+      },
+      "description": "Completed market_1m progress offsets cover both Kafka copies.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "sum(finsight_demo_spark_offsets_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)",
+          "legendFormat": "Spark consumed both copies",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not verified",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Verified",
+                  "color": "green",
+                  "index": 1
+                },
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 18,
+      "title": "Batch metadata availability",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 36,
+        "w": 8,
+        "h": 4
+      },
+      "description": "Absence is not a failed batch.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "(count(finsight_batch_last_success_timestamp_seconds > 0) or vector(0)) and on() (finsight_mongodb_up == 1)",
+          "legendFormat": "Batch metadata availability",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No batch metadata",
+                  "color": "orange",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Metadata available",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 0
               }
             ]
           }
