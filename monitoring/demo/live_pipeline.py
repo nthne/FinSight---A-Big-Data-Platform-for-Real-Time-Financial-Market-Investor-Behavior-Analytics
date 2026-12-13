@@ -9,8 +9,9 @@ from __future__ import annotations
 import argparse
 import base64
 import concurrent.futures
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import json
+import getpass
 import os
 from pathlib import Path
 import subprocess
@@ -23,7 +24,8 @@ import uuid
 
 NAMES = ("sent accepted rejected kafka_quotes kafka_invalid_market dlq "
          "bronze_rows spark_quotes mongo_verified api_verified duplicate_blocked "
-         "invalid_blocked finished").split()
+         "invalid_blocked finished normal_http duplicate_http invalid_http "
+         "spark_offsets_verified api_http api_reason").split()
 
 
 def kubectl(*args, stdin=None, timeout=20):
@@ -57,7 +59,7 @@ try:
         print(json.dumps(offsets))
     else:
         starts=P['starts']
-        matches={'kafka_quotes':0,'kafka_invalid_market':0,'dlq':0}
+        matches={'kafka_quotes':0,'kafka_invalid_market':0,'dlq':0,'required_offsets':{}}
         ends={}
         assignments=[]
         for t,parts in starts.items():
@@ -80,7 +82,11 @@ try:
             if m.offset()<ends[k]:
                 d=json.loads(m.value())
                 if m.topic()=='market-quotes':
-                    if d.get('event_id')==P['event_id']: matches['kafka_quotes']+=1
+                    if d.get('event_id')==P['event_id']:
+                        matches['kafka_quotes']+=1
+                        part=str(m.partition())
+                        offsets=matches['required_offsets']
+                        offsets[part]=max(offsets.get(part,0),m.offset()+1)
                     elif d.get('payload',{}).get('quote_id')==P['quote_id']:
                         matches['kafka_invalid_market']+=1
                 else:
@@ -102,13 +108,24 @@ from datetime import datetime
 from pymongo import MongoClient
 client=MongoClient(os.environ['MONGO_URI'],serverSelectionTimeoutMS=4000)
 db=client[os.environ.get('MONGO_DATABASE','finsight')]
+# Read completed query progress before reading its sink.
+progress=db.pipeline_quality_metrics.find_one(
+    {'kind':'progress','query_name':'market_1m'},sort=[('timestamp',-1)])
+ends=[]
+for src in (progress or {}).get('sources',[]):
+    try:
+        value=src.get('end_offset')
+        for _ in range(2):
+            if isinstance(value,str): value=json.loads(value)
+        if isinstance(value,dict): ends.append(value)
+    except (ValueError,TypeError): pass
 start=datetime.fromisoformat(P['window'])
 doc=db.asset_time_series_summary.find_one({'asset_symbol':P['symbol'],
     'granularity':'1m','layer':'speed','window_start':start})
 if doc is None: print('null')
 else:
     print(json.dumps({'quote_count':doc.get('quote_count'),'close':doc.get('close'),
-      'source':doc.get('source'),'last_event_time':doc.get('last_event_time').isoformat()
+      'source':doc.get('source'),'end_offsets':ends,'last_event_time':doc.get('last_event_time').isoformat()
       if doc.get('last_event_time') else None}))
 client.close()
 """
@@ -150,6 +167,56 @@ def same_quote(doc, event):
         return False
 
 
+def offsets_cover(doc, required):
+    if not doc or not required:
+        return False
+    for source in doc.get("end_offsets", []):
+        offsets=source.get("market-quotes", {})
+        if isinstance(offsets,dict) and all(
+            part in offsets and int(offsets[part])>=end for part,end in required.items()):
+            return True
+    return False
+
+
+def token_value(prompt=False):
+    token=os.environ.get("FINSIGHT_DEMO_ANALYTICS_TOKEN","").strip()
+    if prompt:
+        entered=getpass.getpass("Supabase access token (hidden; Enter to use environment): ").strip()
+        token=entered or token
+    if token.lower().startswith("bearer "):
+        token=token[7:].strip()
+    return token
+
+
+def api_check(args, token, event=None, window=None):
+    """Return verified, HTTP status, reason. Never print auth headers/body."""
+    params={"symbol":args.symbol.upper(),"granularity":"1m","limit":5}
+    if window is not None:
+        params.update({"from":window.isoformat(),"to":(window+timedelta(minutes=1)).isoformat()})
+    try:
+        status,body=http(args.app.rstrip("/")+"/api/analytics/market/series?"+urllib.parse.urlencode(params),
+                         headers={"Authorization":"Bearer "+token},timeout=8)
+        if status in (401,403): return 0,status,2
+        if status!=200: return 0,status,3
+        response=json.loads(body)
+        points=response["data"]["points"]
+        if not isinstance(points,list): return 0,status,5
+        if event is None:
+            print("Authenticated API returned",len(points),"points; authentication check only.",flush=True)
+            return 1,status,1
+        for p in points:
+            ts=datetime.fromisoformat(p["window_start"].replace("Z","+00:00"))
+            if ts==window and p.get("layer")=="speed" and p.get("quote_count")==1 and p.get("close")==event["payload"]["close_price"]:
+                return 1,status,1
+        cutoff=response.get("meta",{}).get("source",{}).get("batch_cutoff")
+        print("API 200 but no matching speed result; points:",len(points),"cutoff:",cutoff,
+              "layers:",[p.get("layer") for p in points],flush=True)
+        return 0,status,4
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as error:
+        print("API check failed:",type(error).__name__,flush=True)
+        return 0,-1,5
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-isolated",action="store_true",
@@ -159,7 +226,16 @@ def main():
     parser.add_argument("--app",default="http://127.0.0.1:3000")
     parser.add_argument("--symbol",default="AAPL")
     parser.add_argument("--timeout",type=int,default=70)
+    parser.add_argument("--verify-api",action="store_true",help="Prompt for access token securely")
+    parser.add_argument("--check-api",action="store_true",help="Read-only authentication preflight; no event injection")
     args=parser.parse_args()
+    api_token=token_value(args.verify_api or args.check_api)
+    if args.check_api:
+        if not api_token: parser.error("Access token required")
+        ok,status,reason=api_check(args,api_token)
+        print("API preflight:",status,"reason:",reason)
+        return 0 if ok else 1
+    if args.verify_api and not api_token: parser.error("Access token required")
     if not args.confirm_isolated: parser.error("Use an isolated cluster and pass --confirm-isolated")
     if args.timeout<10 or args.timeout>120: parser.error("--timeout must be 10..120")
     root=Path(__file__).resolve().parents[2]
@@ -170,7 +246,8 @@ def main():
     event["payload"]["quote_id"]=str(uuid.uuid4())
     event["source"]="defense-demo-"+uuid.uuid4().hex[:10]
     values=dict.fromkeys(NAMES,-1)
-    values.update(sent=0,accepted=0,rejected=0,finished=0)
+    values.update(sent=0,accepted=0,rejected=0,finished=0,
+                  api_verified=-1 if api_token else -2,api_reason=6 if api_token else 0)
     started=time.time()
 
     def publish():
@@ -195,21 +272,22 @@ def main():
             "quote_id":event["payload"]["quote_id"],"starts":starts}
     if remote("finsight-speed-layer","speed-layer",MONGO,params) is not None:
         raise RuntimeError("Current minute already has a speed aggregate; pause collector and retry in an empty minute")
-    print("Trace event_id:",event["event_id"],"source:",event["source"],"window:",params["window"],flush=True)
+    print("Trace event_id:",event["event_id"],"quote_id:",event["payload"]["quote_id"],"source:",event["source"],"window:",params["window"],flush=True)
     invalid=json.loads(json.dumps(event))
     del invalid["event_id"]
-    for payload in (event,event,invalid):
+    for key,payload in zip(("normal_http","duplicate_http","invalid_http"),(event,event,invalid)):
         values["sent"]+=1
         status,body=http(args.gateway.rstrip("/")+"/v1/events",json.dumps(payload).encode(),
                          {"Content-Type":"application/json","x-ingestion-token":token},"POST")
-        print("Gateway HTTP",status,body[:300],flush=True)
+        values[key]=status
+        print(key,"Gateway HTTP",status,body[:300],flush=True)
         if status==202 and json.loads(body).get("event_id")==event["event_id"]:
             values["accepted"]+=1
         if status==422 and "SCHEMA_VALIDATION_ERROR" in body: values["rejected"]+=1
         publish()
 
     deadline=time.monotonic()+args.timeout
-    api_token=os.environ.get("FINSIGHT_DEMO_ANALYTICS_TOKEN")
+    required_offsets={}
     tasks={
         "kafka":("finsight-ingestion","gateway",KAFKA),
         "mongo":("finsight-speed-layer","speed-layer",MONGO),
@@ -218,6 +296,7 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         while time.monotonic()<deadline:
             futures={pool.submit(remote,*v,params,15):k for k,v in tasks.items()}
+            current_mongo=None
             for future in concurrent.futures.as_completed(futures):
                 kind=futures[future]
                 try: result=future.result()
@@ -225,6 +304,7 @@ def main():
                     print(kind,"not verified:",type(error).__name__,flush=True)
                     continue
                 if kind=="kafka":
+                    required_offsets=result.pop("required_offsets")
                     values.update(result)
                     if result["kafka_quotes"]>=2 and result["dlq"]>=1:
                         values["invalid_blocked"]=int(values["rejected"]==1 and
@@ -232,24 +312,19 @@ def main():
                 elif kind=="bronze":
                     values["bronze_rows"]=result
                 elif same_quote(result,event):
+                    current_mongo=result
                     values["spark_quotes"]=result["quote_count"]
                     values["mongo_verified"]=1
                 publish()
-            if values["kafka_quotes"]==2 and values["mongo_verified"]==1:
-                values["duplicate_blocked"]=int(values["spark_quotes"]==1)
+            if current_mongo is not None and values["kafka_quotes"]==2:
+                covered=offsets_cover(current_mongo,required_offsets)
+                values["spark_offsets_verified"]=int(covered)
+                if covered:
+                    values["duplicate_blocked"]=int(current_mongo["quote_count"]==1)
             if api_token and values["mongo_verified"]==1:
-                try:
-                    query=urllib.parse.urlencode({"symbol":params["symbol"],"granularity":"1m","limit":5})
-                    status,body=http(args.app.rstrip("/")+"/api/analytics/market/series?"+query,
-                                     headers={"Authorization":"Bearer "+api_token},timeout=5)
-                    if status==200:
-                        points=json.loads(body)["data"]["points"]
-                        for p in points:
-                            ts=datetime.fromisoformat(p["window_start"].replace("Z","+00:00"))
-                            if ts==window and p.get("layer")=="speed" and p.get("quote_count")==1 and p.get("close")==event["payload"]["close_price"]:
-                                values["api_verified"]=1
-                except (OSError,ValueError,KeyError,TypeError):
-                    pass
+                verified,status,reason=api_check(args,api_token,event,window)
+                values.update(api_verified=verified,api_http=status,api_reason=reason)
+                print("Analytics API:",status,"reason:",reason,flush=True)
             publish()
             if (values["duplicate_blocked"]==1 and values["invalid_blocked"]==1
                 and values["bronze_rows"]>=1 and (not api_token or values["api_verified"]==1)):
@@ -258,7 +333,9 @@ def main():
     values["finished"]=1
     publish()
     print("Pending = not verified. Finished does not mean passed.",flush=True)
-    return 0 if values["duplicate_blocked"]==values["invalid_blocked"]==1 else 1
+    return 0 if (values["sent"]==3 and values["accepted"]==2 and values["rejected"]==1
+                 and values["duplicate_blocked"]==values["invalid_blocked"]==1
+                 and values["bronze_rows"]>=1 and (not api_token or values["api_verified"]==1)) else 1
 
 
 if __name__=="__main__":
