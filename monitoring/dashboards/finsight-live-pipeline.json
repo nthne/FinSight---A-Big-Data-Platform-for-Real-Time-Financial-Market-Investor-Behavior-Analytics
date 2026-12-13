@@ -1,0 +1,2667 @@
+{
+  "title": "FinSight Live Pipeline",
+  "uid": "finsight-live-pipeline",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "5s",
+  "tags": [
+    "finsight",
+    "demo",
+    "pipeline"
+  ],
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "FinSight live trace — isolated probe",
+      "type": "canvas",
+      "pluginVersion": "12.2.0",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_sent and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Sent",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_accepted and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Accepted",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_rejected and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Rejected",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_kafka_quotes and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Kafka copies",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Invalid in market",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_dlq and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "DLQ records",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_bronze_rows and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Bronze rows",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_spark_quotes and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Unique quotes",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "I",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "MongoDB verified",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "J",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "API verified",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "K",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Duplicate blocked",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "L",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Invalid blocked",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "M",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_finished and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Finished",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": false,
+        "panZoom": true,
+        "zoomToContent": true,
+        "root": {
+          "type": "frame",
+          "name": "Pipeline",
+          "background": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "elements": [
+            {
+              "name": "heading",
+              "type": "text",
+              "placement": {
+                "left": 15,
+                "top": 5,
+                "width": 1100,
+                "height": 30,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "LIVE SPEED PATH  •  exact demo records, not global traffic",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#a9d9f7"
+                },
+                "size": 19,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Requests sent",
+              "type": "text",
+              "placement": {
+                "left": 15,
+                "top": 48,
+                "width": 120,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Requests sent",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Sent",
+              "type": "metric-value",
+              "placement": {
+                "left": 15,
+                "top": 78,
+                "width": 120,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Sent",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "a1",
+              "type": "text",
+              "placement": {
+                "left": 137,
+                "top": 80,
+                "width": 35,
+                "height": 32,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "→",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#8297ad"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Gateway accepted",
+              "type": "text",
+              "placement": {
+                "left": 175,
+                "top": 48,
+                "width": 155,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Gateway accepted",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Accepted",
+              "type": "metric-value",
+              "placement": {
+                "left": 175,
+                "top": 78,
+                "width": 155,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Accepted",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "a2",
+              "type": "text",
+              "placement": {
+                "left": 331,
+                "top": 80,
+                "width": 35,
+                "height": 32,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "→",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#8297ad"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Kafka copies",
+              "type": "text",
+              "placement": {
+                "left": 370,
+                "top": 48,
+                "width": 145,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Kafka copies",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Kafka copies",
+              "type": "metric-value",
+              "placement": {
+                "left": 370,
+                "top": 78,
+                "width": 145,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Kafka copies",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "a3",
+              "type": "text",
+              "placement": {
+                "left": 516,
+                "top": 80,
+                "width": 35,
+                "height": 32,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "→",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#8297ad"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Spark unique quotes",
+              "type": "text",
+              "placement": {
+                "left": 555,
+                "top": 48,
+                "width": 175,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Spark unique quotes",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Unique quotes",
+              "type": "metric-value",
+              "placement": {
+                "left": 555,
+                "top": 78,
+                "width": 175,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Unique quotes",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "a4",
+              "type": "text",
+              "placement": {
+                "left": 731,
+                "top": 80,
+                "width": 35,
+                "height": 32,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "→",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#8297ad"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "MongoDB verified",
+              "type": "text",
+              "placement": {
+                "left": 770,
+                "top": 48,
+                "width": 160,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "MongoDB verified",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "MongoDB verified",
+              "type": "metric-value",
+              "placement": {
+                "left": 770,
+                "top": 78,
+                "width": 160,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "MongoDB verified",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "a5",
+              "type": "text",
+              "placement": {
+                "left": 931,
+                "top": 80,
+                "width": 35,
+                "height": 32,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "→",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#8297ad"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Analytics API verified",
+              "type": "text",
+              "placement": {
+                "left": 970,
+                "top": 48,
+                "width": 170,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Analytics API verified",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "API verified",
+              "type": "metric-value",
+              "placement": {
+                "left": 970,
+                "top": 78,
+                "width": 170,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "API verified",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "branches",
+              "type": "text",
+              "placement": {
+                "left": 15,
+                "top": 151,
+                "width": 1100,
+                "height": 30,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "ERROR ROUTES  /  STORAGE BRANCH",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#a9d9f7"
+                },
+                "size": 17,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Gateway rejected",
+              "type": "text",
+              "placement": {
+                "left": 15,
+                "top": 194,
+                "width": 155,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Gateway rejected",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Rejected",
+              "type": "metric-value",
+              "placement": {
+                "left": 15,
+                "top": 224,
+                "width": 155,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Rejected",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "a6",
+              "type": "text",
+              "placement": {
+                "left": 171,
+                "top": 226,
+                "width": 35,
+                "height": 32,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "→",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#8297ad"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "DLQ records",
+              "type": "text",
+              "placement": {
+                "left": 210,
+                "top": 194,
+                "width": 145,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "DLQ records",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "DLQ records",
+              "type": "metric-value",
+              "placement": {
+                "left": 210,
+                "top": 224,
+                "width": 145,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "DLQ records",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "Invalid blocked",
+              "type": "text",
+              "placement": {
+                "left": 370,
+                "top": 194,
+                "width": 170,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Invalid blocked",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Invalid blocked",
+              "type": "metric-value",
+              "placement": {
+                "left": 370,
+                "top": 224,
+                "width": 170,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Invalid blocked",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "Duplicate blocked",
+              "type": "text",
+              "placement": {
+                "left": 555,
+                "top": 194,
+                "width": 175,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Duplicate blocked",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Duplicate blocked",
+              "type": "metric-value",
+              "placement": {
+                "left": 555,
+                "top": 224,
+                "width": 175,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Duplicate blocked",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "Bronze raw rows",
+              "type": "text",
+              "placement": {
+                "left": 770,
+                "top": 194,
+                "width": 160,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Bronze raw rows",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Bronze rows",
+              "type": "metric-value",
+              "placement": {
+                "left": 770,
+                "top": 224,
+                "width": 160,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Bronze rows",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "Run finished",
+              "type": "text",
+              "placement": {
+                "left": 970,
+                "top": 194,
+                "width": 170,
+                "height": 27,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Run finished",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#e3ebf4"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "Finished",
+              "type": "metric-value",
+              "placement": {
+                "left": 970,
+                "top": 224,
+                "width": 170,
+                "height": 55,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "field": "Finished",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#f5f7fa"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#263343"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#52657c"
+                },
+                "width": 1
+              }
+            },
+            {
+              "name": "legend",
+              "type": "text",
+              "placement": {
+                "left": 15,
+                "top": 302,
+                "width": 1100,
+                "height": 28,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "−1 = pending / not verified   •   0 = observed zero / failed check   •   1 = verified for status tiles",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#c7d0dd"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            },
+            {
+              "name": "note",
+              "type": "text",
+              "placement": {
+                "left": 15,
+                "top": 333,
+                "width": 1100,
+                "height": 34,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Kafka → Bronze → Spark Batch → Silver/Gold → Lambda cutoff → MongoDB (batch branch monitored below; not replayed by this short probe)",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#c7d0dd"
+                },
+                "size": 13,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Invalid blocked (exact check)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Invalid blocked (exact check)",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not verified",
+                  "color": "red",
+                  "index": 1
+                },
+                "1": {
+                  "text": "Verified",
+                  "color": "green",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Duplicate blocked (exact check)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 18,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Duplicate blocked (exact check)",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not verified",
+                  "color": "red",
+                  "index": 1
+                },
+                "1": {
+                  "text": "Verified",
+                  "color": "green",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "MongoDB match",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "MongoDB match",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not verified",
+                  "color": "red",
+                  "index": 1
+                },
+                "1": {
+                  "text": "Verified",
+                  "color": "green",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Analytics API match (optional)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 18,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Analytics API match (optional)",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not verified",
+                  "color": "red",
+                  "index": 1
+                },
+                "1": {
+                  "text": "Verified",
+                  "color": "green",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Live market gateway rate / s",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "sum(rate(finsight_ingestion_accepted_total{event_type=\"market_quote\"}[5m]))",
+          "legendFormat": "Live market gateway rate / s",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Live Bronze lag",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "sum(kafka_consumergroup_lag{consumergroup=\"finsight-bronze-v1\",topic=\"market-quotes\"} >= 0)",
+          "legendFormat": "Live Bronze lag",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Market micro-batch",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_stream_batch_duration_seconds{query=\"market_1m\"}",
+          "legendFormat": "Market micro-batch",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Latest market age",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "time() - max(finsight_market_event_timestamp_seconds)",
+          "legendFormat": "Latest market age",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "title": "Batch age",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "time() - (finsight_batch_last_success_timestamp_seconds > 0)",
+          "legendFormat": "Batch age",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 11,
+      "title": "Batch input rows",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 26,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_batch_rows{stage=\"input\"}",
+          "legendFormat": "Batch input rows",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 12,
+      "title": "Batch Silver rows",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_batch_rows{stage=\"silver\"}",
+          "legendFormat": "Batch Silver rows",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 13,
+      "title": "Lambda minute cutoff age",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 26,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "time() - (finsight_lambda_batch_cutoff_timestamp_seconds{dataset=\"market:1m\"} > 0)",
+          "legendFormat": "Lambda minute cutoff age",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 14,
+      "title": "Probe age (old results hidden after 4 min)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "time() - finsight_demo_started_timestamp",
+          "legendFormat": "Probe age (old results hidden after 4 min)",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 15,
+      "title": "Invalid records in business topic",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PROMETHEUS"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PROMETHEUS"
+          },
+          "expr": "finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)",
+          "legendFormat": "Invalid records in business topic",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Pending",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 0,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    }
+  ]
+}
