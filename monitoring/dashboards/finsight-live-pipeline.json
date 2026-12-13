@@ -2,7 +2,7 @@
   "title": "FinSight Live Pipeline",
   "uid": "finsight-live-pipeline",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "refresh": "5s",
   "tags": [
     "finsight",
@@ -16,7 +16,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "FinSight live trace — isolated probe",
+      "title": "FinSight live trace - isolated probe",
       "type": "canvas",
       "pluginVersion": "12.2.0",
       "datasource": {
@@ -27,7 +27,7 @@
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 18
+        "h": 12
       },
       "targets": [
         {
@@ -36,154 +36,11 @@
             "type": "prometheus",
             "uid": "PROMETHEUS"
           },
-          "expr": "finsight_demo_sent and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Sent",
+          "expr": "label_replace((sum(finsight_demo_sent and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Sent\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_accepted and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Accepted\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_rejected and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Rejected\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_kafka_quotes and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Kafka copies\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Invalid in market\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_dlq and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"DLQ records\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_bronze_rows and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Bronze rows\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_spark_quotes and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Unique quotes\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"MongoDB verified\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"API verified\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Duplicate blocked\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Invalid blocked\", \"__name__\", \".*\")\n or label_replace((sum(finsight_demo_finished and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)), \"stage\", \"Finished\", \"__name__\", \".*\")",
+          "legendFormat": "{{stage}}",
           "instant": true,
           "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_accepted and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Accepted",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "C",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_rejected and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Rejected",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "D",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_kafka_quotes and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Kafka copies",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "E",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Invalid in market",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "F",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_dlq and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "DLQ records",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "G",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_bronze_rows and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Bronze rows",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "H",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_spark_quotes and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Unique quotes",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "I",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "MongoDB verified",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "J",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "API verified",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "K",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Duplicate blocked",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "L",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Invalid blocked",
-          "instant": true,
-          "range": false,
-          "editorMode": "code"
-        },
-        {
-          "refId": "M",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PROMETHEUS"
-          },
-          "expr": "finsight_demo_finished and on() (time() - finsight_demo_started_timestamp < 240)",
-          "legendFormat": "Finished",
-          "instant": true,
-          "range": false,
+          "format": "time_series",
           "editorMode": "code"
         }
       ],
@@ -219,7 +76,173 @@
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MongoDB verified"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Not verified",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "1": {
+                        "text": "Verified",
+                        "color": "green",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "API verified"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Not verified",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "1": {
+                        "text": "Verified",
+                        "color": "green",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Invalid blocked"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Not verified",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "1": {
+                        "text": "Verified",
+                        "color": "green",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duplicate blocked"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Not verified",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "1": {
+                        "text": "Verified",
+                        "color": "green",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Finished"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Running",
+                        "color": "blue",
+                        "index": 1
+                      },
+                      "1": {
+                        "text": "Finished",
+                        "color": "blue",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "Pending",
+                        "color": "gray",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "inlineEditing": false,
@@ -236,13 +259,13 @@
           },
           "elements": [
             {
-              "name": "heading",
+              "name": "header",
               "type": "text",
               "placement": {
-                "left": 15,
+                "left": 10,
                 "top": 5,
-                "width": 1100,
-                "height": 30,
+                "width": 800,
+                "height": 26,
                 "rotation": 0
               },
               "constraint": {
@@ -251,13 +274,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "LIVE SPEED PATH  •  exact demo records, not global traffic",
+                  "fixed": "LIVE SPEED PATH | measured demo evidence",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#a9d9f7"
                 },
-                "size": 19,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -274,13 +297,13 @@
               }
             },
             {
-              "name": "Requests sent",
+              "name": "label-Sent",
               "type": "text",
               "placement": {
-                "left": 15,
-                "top": 48,
-                "width": 120,
-                "height": 27,
+                "left": 10,
+                "top": 42,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -295,7 +318,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -315,10 +338,10 @@
               "name": "Sent",
               "type": "metric-value",
               "placement": {
-                "left": 15,
-                "top": 78,
-                "width": 120,
-                "height": 55,
+                "left": 10,
+                "top": 69,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -334,7 +357,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -351,13 +374,13 @@
               }
             },
             {
-              "name": "a1",
+              "name": "arrow-0",
               "type": "text",
               "placement": {
-                "left": 137,
-                "top": 80,
-                "width": 35,
-                "height": 32,
+                "left": 124,
+                "top": 70,
+                "width": 20,
+                "height": 36,
                 "rotation": 0
               },
               "constraint": {
@@ -366,13 +389,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "→",
+                  "fixed": ">",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#8297ad"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -389,13 +412,13 @@
               }
             },
             {
-              "name": "Gateway accepted",
+              "name": "label-Accepted",
               "type": "text",
               "placement": {
-                "left": 175,
-                "top": 48,
-                "width": 155,
-                "height": 27,
+                "left": 145,
+                "top": 42,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -410,7 +433,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -430,10 +453,10 @@
               "name": "Accepted",
               "type": "metric-value",
               "placement": {
-                "left": 175,
-                "top": 78,
-                "width": 155,
-                "height": 55,
+                "left": 145,
+                "top": 69,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -449,7 +472,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -466,13 +489,13 @@
               }
             },
             {
-              "name": "a2",
+              "name": "arrow-1",
               "type": "text",
               "placement": {
-                "left": 331,
-                "top": 80,
-                "width": 35,
-                "height": 32,
+                "left": 259,
+                "top": 70,
+                "width": 20,
+                "height": 36,
                 "rotation": 0
               },
               "constraint": {
@@ -481,13 +504,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "→",
+                  "fixed": ">",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#8297ad"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -504,13 +527,13 @@
               }
             },
             {
-              "name": "Kafka copies",
+              "name": "label-Kafka copies",
               "type": "text",
               "placement": {
-                "left": 370,
-                "top": 48,
-                "width": 145,
-                "height": 27,
+                "left": 280,
+                "top": 42,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -525,7 +548,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -545,10 +568,10 @@
               "name": "Kafka copies",
               "type": "metric-value",
               "placement": {
-                "left": 370,
-                "top": 78,
-                "width": 145,
-                "height": 55,
+                "left": 280,
+                "top": 69,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -564,7 +587,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -581,13 +604,13 @@
               }
             },
             {
-              "name": "a3",
+              "name": "arrow-2",
               "type": "text",
               "placement": {
-                "left": 516,
-                "top": 80,
-                "width": 35,
-                "height": 32,
+                "left": 394,
+                "top": 70,
+                "width": 20,
+                "height": 36,
                 "rotation": 0
               },
               "constraint": {
@@ -596,13 +619,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "→",
+                  "fixed": ">",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#8297ad"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -619,13 +642,13 @@
               }
             },
             {
-              "name": "Spark unique quotes",
+              "name": "label-Unique quotes",
               "type": "text",
               "placement": {
-                "left": 555,
-                "top": 48,
-                "width": 175,
-                "height": 27,
+                "left": 415,
+                "top": 42,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -634,13 +657,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Spark unique quotes",
+                  "fixed": "Spark unique",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -660,10 +683,10 @@
               "name": "Unique quotes",
               "type": "metric-value",
               "placement": {
-                "left": 555,
-                "top": 78,
-                "width": 175,
-                "height": 55,
+                "left": 415,
+                "top": 69,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -679,7 +702,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -696,13 +719,13 @@
               }
             },
             {
-              "name": "a4",
+              "name": "arrow-3",
               "type": "text",
               "placement": {
-                "left": 731,
-                "top": 80,
-                "width": 35,
-                "height": 32,
+                "left": 529,
+                "top": 70,
+                "width": 20,
+                "height": 36,
                 "rotation": 0
               },
               "constraint": {
@@ -711,13 +734,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "→",
+                  "fixed": ">",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#8297ad"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -734,13 +757,13 @@
               }
             },
             {
-              "name": "MongoDB verified",
+              "name": "label-MongoDB verified",
               "type": "text",
               "placement": {
-                "left": 770,
-                "top": 48,
-                "width": 160,
-                "height": 27,
+                "left": 550,
+                "top": 42,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -749,13 +772,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "MongoDB verified",
+                  "fixed": "MongoDB",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -775,10 +798,10 @@
               "name": "MongoDB verified",
               "type": "metric-value",
               "placement": {
-                "left": 770,
-                "top": 78,
-                "width": 160,
-                "height": 55,
+                "left": 550,
+                "top": 69,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -794,7 +817,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -811,13 +834,13 @@
               }
             },
             {
-              "name": "a5",
+              "name": "arrow-4",
               "type": "text",
               "placement": {
-                "left": 931,
-                "top": 80,
-                "width": 35,
-                "height": 32,
+                "left": 664,
+                "top": 70,
+                "width": 20,
+                "height": 36,
                 "rotation": 0
               },
               "constraint": {
@@ -826,13 +849,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "→",
+                  "fixed": ">",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#8297ad"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -849,13 +872,13 @@
               }
             },
             {
-              "name": "Analytics API verified",
+              "name": "label-API verified",
               "type": "text",
               "placement": {
-                "left": 970,
-                "top": 48,
-                "width": 170,
-                "height": 27,
+                "left": 685,
+                "top": 42,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -864,13 +887,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Analytics API verified",
+                  "fixed": "Analytics API",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -890,10 +913,10 @@
               "name": "API verified",
               "type": "metric-value",
               "placement": {
-                "left": 970,
-                "top": 78,
-                "width": 170,
-                "height": 55,
+                "left": 685,
+                "top": 69,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -909,7 +932,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -926,13 +949,13 @@
               }
             },
             {
-              "name": "branches",
+              "name": "header-errors",
               "type": "text",
               "placement": {
-                "left": 15,
-                "top": 151,
-                "width": 1100,
-                "height": 30,
+                "left": 10,
+                "top": 131,
+                "width": 800,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -941,13 +964,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "ERROR ROUTES  /  STORAGE BRANCH",
+                  "fixed": "ERROR HANDLING AND STORAGE",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#a9d9f7"
                 },
-                "size": 17,
+                "size": 16,
                 "align": "center",
                 "valign": "middle"
               },
@@ -964,13 +987,13 @@
               }
             },
             {
-              "name": "Gateway rejected",
+              "name": "label-Rejected",
               "type": "text",
               "placement": {
-                "left": 15,
-                "top": 194,
-                "width": 155,
-                "height": 27,
+                "left": 10,
+                "top": 161,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -985,7 +1008,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1005,10 +1028,10 @@
               "name": "Rejected",
               "type": "metric-value",
               "placement": {
-                "left": 15,
-                "top": 224,
-                "width": 155,
-                "height": 55,
+                "left": 10,
+                "top": 188,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -1024,7 +1047,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1041,51 +1064,13 @@
               }
             },
             {
-              "name": "a6",
+              "name": "label-DLQ records",
               "type": "text",
               "placement": {
-                "left": 171,
-                "top": 226,
-                "width": 35,
-                "height": 32,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "→",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#8297ad"
-                },
-                "size": 24,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "DLQ records",
-              "type": "text",
-              "placement": {
-                "left": 210,
-                "top": 194,
-                "width": 145,
-                "height": 27,
+                "left": 145,
+                "top": 161,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -1100,7 +1085,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1120,10 +1105,10 @@
               "name": "DLQ records",
               "type": "metric-value",
               "placement": {
-                "left": 210,
-                "top": 224,
-                "width": 145,
-                "height": 55,
+                "left": 145,
+                "top": 188,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -1139,7 +1124,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1156,13 +1141,13 @@
               }
             },
             {
-              "name": "Invalid blocked",
+              "name": "label-Invalid blocked",
               "type": "text",
               "placement": {
-                "left": 370,
-                "top": 194,
-                "width": 170,
-                "height": 27,
+                "left": 280,
+                "top": 161,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -1177,7 +1162,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1197,10 +1182,10 @@
               "name": "Invalid blocked",
               "type": "metric-value",
               "placement": {
-                "left": 370,
-                "top": 224,
-                "width": 170,
-                "height": 55,
+                "left": 280,
+                "top": 188,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -1216,7 +1201,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1233,13 +1218,13 @@
               }
             },
             {
-              "name": "Duplicate blocked",
+              "name": "label-Duplicate blocked",
               "type": "text",
               "placement": {
-                "left": 555,
-                "top": 194,
-                "width": 175,
-                "height": 27,
+                "left": 415,
+                "top": 161,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -1254,7 +1239,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1274,10 +1259,10 @@
               "name": "Duplicate blocked",
               "type": "metric-value",
               "placement": {
-                "left": 555,
-                "top": 224,
-                "width": 175,
-                "height": 55,
+                "left": 415,
+                "top": 188,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -1293,7 +1278,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1310,13 +1295,13 @@
               }
             },
             {
-              "name": "Bronze raw rows",
+              "name": "label-Bronze rows",
               "type": "text",
               "placement": {
-                "left": 770,
-                "top": 194,
-                "width": 160,
-                "height": 27,
+                "left": 550,
+                "top": 161,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -1331,7 +1316,7 @@
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1351,10 +1336,10 @@
               "name": "Bronze rows",
               "type": "metric-value",
               "placement": {
-                "left": 770,
-                "top": 224,
-                "width": 160,
-                "height": 55,
+                "left": 550,
+                "top": 188,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -1370,7 +1355,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1387,13 +1372,13 @@
               }
             },
             {
-              "name": "Run finished",
+              "name": "label-Finished",
               "type": "text",
               "placement": {
-                "left": 970,
-                "top": 194,
-                "width": 170,
-                "height": 27,
+                "left": 685,
+                "top": 161,
+                "width": 114,
+                "height": 25,
                 "rotation": 0
               },
               "constraint": {
@@ -1402,13 +1387,13 @@
               },
               "config": {
                 "text": {
-                  "fixed": "Run finished",
+                  "fixed": "Probe finished",
                   "mode": "fixed"
                 },
                 "color": {
                   "fixed": "#e3ebf4"
                 },
-                "size": 14,
+                "size": 12,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1428,10 +1413,10 @@
               "name": "Finished",
               "type": "metric-value",
               "placement": {
-                "left": 970,
-                "top": 224,
-                "width": 170,
-                "height": 55,
+                "left": 685,
+                "top": 188,
+                "width": 114,
+                "height": 42,
                 "rotation": 0
               },
               "constraint": {
@@ -1447,7 +1432,7 @@
                 "color": {
                   "fixed": "#f5f7fa"
                 },
-                "size": 24,
+                "size": 18,
                 "align": "center",
                 "valign": "middle"
               },
@@ -1467,10 +1452,10 @@
               "name": "legend",
               "type": "text",
               "placement": {
-                "left": 15,
-                "top": 302,
-                "width": 1100,
-                "height": 28,
+                "left": 10,
+                "top": 250,
+                "width": 800,
+                "height": 24,
                 "rotation": 0
               },
               "constraint": {
@@ -1479,45 +1464,7 @@
               },
               "config": {
                 "text": {
-                  "fixed": "−1 = pending / not verified   •   0 = observed zero / failed check   •   1 = verified for status tiles",
-                  "mode": "fixed"
-                },
-                "color": {
-                  "fixed": "#c7d0dd"
-                },
-                "size": 14,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0
-              }
-            },
-            {
-              "name": "note",
-              "type": "text",
-              "placement": {
-                "left": 15,
-                "top": 333,
-                "width": 1100,
-                "height": 34,
-                "rotation": 0
-              },
-              "constraint": {
-                "horizontal": "left",
-                "vertical": "top"
-              },
-              "config": {
-                "text": {
-                  "fixed": "Kafka → Bronze → Spark Batch → Silver/Gold → Lambda cutoff → MongoDB (batch branch monitored below; not replayed by this short probe)",
+                  "fixed": "Pending = no current evidence | Verified = actual matching result",
                   "mode": "fixed"
                 },
                 "color": {
@@ -1538,10 +1485,57 @@
                 },
                 "width": 0
               }
+            },
+            {
+              "name": "note",
+              "type": "text",
+              "placement": {
+                "left": 10,
+                "top": 278,
+                "width": 800,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "config": {
+                "text": {
+                  "fixed": "Batch branch: Kafka > Bronze > Spark Batch > Silver/Gold > Lambda cutoff",
+                  "mode": "fixed"
+                },
+                "color": {
+                  "fixed": "#c7d0dd"
+                },
+                "size": 12,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              }
             }
           ]
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "stage"
+          }
+        }
+      ]
     },
     {
       "id": 2,
@@ -1553,7 +1547,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -1564,7 +1558,7 @@
             "type": "prometheus",
             "uid": "PROMETHEUS"
           },
-          "expr": "finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
+          "expr": "sum(finsight_demo_invalid_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)",
           "legendFormat": "Invalid blocked (exact check)",
           "instant": true,
           "range": false,
@@ -1643,7 +1637,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 18,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -1654,7 +1648,7 @@
             "type": "prometheus",
             "uid": "PROMETHEUS"
           },
-          "expr": "finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)",
+          "expr": "sum(finsight_demo_duplicate_blocked and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)",
           "legendFormat": "Duplicate blocked (exact check)",
           "instant": true,
           "range": false,
@@ -1733,7 +1727,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 18,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -1744,7 +1738,7 @@
             "type": "prometheus",
             "uid": "PROMETHEUS"
           },
-          "expr": "finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)",
+          "expr": "sum(finsight_demo_mongo_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)",
           "legendFormat": "MongoDB match",
           "instant": true,
           "range": false,
@@ -1823,7 +1817,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 18,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -1834,7 +1828,7 @@
             "type": "prometheus",
             "uid": "PROMETHEUS"
           },
-          "expr": "finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)",
+          "expr": "sum(finsight_demo_api_verified and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)",
           "legendFormat": "Analytics API match (optional)",
           "instant": true,
           "range": false,
@@ -1913,7 +1907,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 16,
         "w": 6,
         "h": 4
       },
@@ -1989,7 +1983,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 22,
+        "y": 16,
         "w": 6,
         "h": 4
       },
@@ -2065,7 +2059,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 16,
         "w": 6,
         "h": 4
       },
@@ -2141,7 +2135,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 22,
+        "y": 16,
         "w": 6,
         "h": 4
       },
@@ -2217,7 +2211,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -2293,7 +2287,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 26,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -2369,7 +2363,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -2445,7 +2439,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 26,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -2521,7 +2515,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 24,
         "w": 12,
         "h": 4
       },
@@ -2597,7 +2591,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 30,
+        "y": 24,
         "w": 12,
         "h": 4
       },
@@ -2608,7 +2602,7 @@
             "type": "prometheus",
             "uid": "PROMETHEUS"
           },
-          "expr": "finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)",
+          "expr": "sum(finsight_demo_kafka_invalid_market and on() (time() - finsight_demo_started_timestamp < 240)) or vector(-1)",
           "legendFormat": "Invalid records in business topic",
           "instant": true,
           "range": false,
