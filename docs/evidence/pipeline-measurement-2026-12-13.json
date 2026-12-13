@@ -1,0 +1,2298 @@
+{
+  "run_id": "perf-20261213T105713971Z",
+  "measured_at": "2026-12-13T10:57:13.972Z",
+  "scope": "Local Docker, shared broker/MinIO/Mongo; isolated synthetic topic/database/prefix. One burst; not a sustained-load or Kubernetes benchmark.",
+  "percentile_method": "nearest rank, ceil(q*n)",
+  "event_count": 100,
+  "isolation": {
+    "topic": "perf-20261213T105713971Z",
+    "database": "perf_20261213T105713971Z",
+    "object_store": "s3://fin-sight/benchmarks/perf-20261213T105713971Z"
+  },
+  "errors": [],
+  "commit": "39c34c98ca598c7925da62279e44a32e0797a626",
+  "existing_kafka": {
+    "group": "finsight-bronze-v1",
+    "partitions": [
+      {
+        "topic": "market-quotes",
+        "partition": 0,
+        "earliest_offset": 1000,
+        "log_end_offset": 1009,
+        "committed_offset": 990,
+        "lag": 19,
+        "expired_before_committed": 10,
+        "readable_backlog": 9
+      },
+      {
+        "topic": "market-quotes",
+        "partition": 1,
+        "earliest_offset": 694,
+        "log_end_offset": 701,
+        "committed_offset": 687,
+        "lag": 14,
+        "expired_before_committed": 7,
+        "readable_backlog": 7
+      },
+      {
+        "topic": "market-quotes",
+        "partition": 2,
+        "earliest_offset": 787,
+        "log_end_offset": 792,
+        "committed_offset": 780,
+        "lag": 12,
+        "expired_before_committed": 7,
+        "readable_backlog": 5
+      },
+      {
+        "topic": "trades",
+        "partition": 0,
+        "earliest_offset": 0,
+        "log_end_offset": 5,
+        "committed_offset": 5,
+        "lag": 0,
+        "expired_before_committed": 0,
+        "readable_backlog": 0
+      },
+      {
+        "topic": "trades",
+        "partition": 1,
+        "earliest_offset": 0,
+        "log_end_offset": 1,
+        "committed_offset": 1,
+        "lag": 0,
+        "expired_before_committed": 0,
+        "readable_backlog": 0
+      },
+      {
+        "topic": "trades",
+        "partition": 2,
+        "earliest_offset": 0,
+        "log_end_offset": 0,
+        "committed_offset": null,
+        "lag": null,
+        "expired_before_committed": null,
+        "readable_backlog": null
+      },
+      {
+        "topic": "user-actions",
+        "partition": 0,
+        "earliest_offset": 1,
+        "log_end_offset": 1,
+        "committed_offset": 1,
+        "lag": 0,
+        "expired_before_committed": 0,
+        "readable_backlog": 0
+      },
+      {
+        "topic": "user-actions",
+        "partition": 1,
+        "earliest_offset": 0,
+        "log_end_offset": 0,
+        "committed_offset": null,
+        "lag": null,
+        "expired_before_committed": null,
+        "readable_backlog": null
+      },
+      {
+        "topic": "user-actions",
+        "partition": 2,
+        "earliest_offset": 6,
+        "log_end_offset": 6,
+        "committed_offset": 6,
+        "lag": 0,
+        "expired_before_committed": 0,
+        "readable_backlog": 0
+      },
+      {
+        "topic": "portfolio-snapshots",
+        "partition": 0,
+        "earliest_offset": 0,
+        "log_end_offset": 0,
+        "committed_offset": null,
+        "lag": null,
+        "expired_before_committed": null,
+        "readable_backlog": null
+      },
+      {
+        "topic": "portfolio-snapshots",
+        "partition": 1,
+        "earliest_offset": 0,
+        "log_end_offset": 0,
+        "committed_offset": null,
+        "lag": null,
+        "expired_before_committed": null,
+        "readable_backlog": null
+      },
+      {
+        "topic": "portfolio-snapshots",
+        "partition": 2,
+        "earliest_offset": 3,
+        "log_end_offset": 11,
+        "committed_offset": 11,
+        "lag": 0,
+        "expired_before_committed": 0,
+        "readable_backlog": 0
+      }
+    ],
+    "known_lag_total": 45,
+    "uncommitted_partitions": 4
+  },
+  "existing_storage": {
+    "base_uri": "s3://fin-sight",
+    "stages": {
+      "bronze": {
+        "scope": "all landed runs",
+        "parquet_files": 200,
+        "bytes": 1660235,
+        "physical_rows": 2418
+      },
+      "silver": {
+        "scope": "latest completed batch run only",
+        "parquet_files": 16,
+        "bytes": 282698,
+        "physical_rows": 812
+      },
+      "gold": {
+        "scope": "latest completed batch run only",
+        "parquet_files": 27,
+        "bytes": 446679,
+        "physical_rows": 5673
+      }
+    },
+    "latest_batch": {
+      "accepted_by_event_type": [
+        {
+          "count": 796,
+          "event_type": "market_quote"
+        },
+        {
+          "count": 8,
+          "event_type": "portfolio_snapshot"
+        },
+        {
+          "count": 3,
+          "event_type": "trade_executed"
+        },
+        {
+          "count": 5,
+          "event_type": "user_action"
+        }
+      ],
+      "code_version": "sha256:151703f4ea352713b82fdf0af777b51d8685ee369bbd481b12598d5772a96e7c",
+      "completed_at": "2026-11-25T16:05:49.041697Z",
+      "configuration": {},
+      "currency_normalization": {
+        "index_unit": "PTS",
+        "legacy_usd_before": "2026-11-24T12:21:28.086Z",
+        "legacy_usd_sources": [
+          "coingecko"
+        ],
+        "policy": "reference-snapshot-v2",
+        "rate_date": "2026-11-24",
+        "rate_source": "frankfurter-reference",
+        "target_currency": "VND",
+        "usd_vnd_rate": 25829
+      },
+      "input_date_range": {
+        "end_inclusive": null,
+        "start_inclusive": null
+      },
+      "input_partitions": [
+        {
+          "event_date": "2026-11-25",
+          "event_type": "market_quote"
+        },
+        {
+          "event_date": "2026-11-24",
+          "event_type": "portfolio_snapshot"
+        },
+        {
+          "event_date": "2026-11-24",
+          "event_type": "trade_executed"
+        },
+        {
+          "event_date": "2026-11-24",
+          "event_type": "market_quote"
+        },
+        {
+          "event_date": "2026-11-24",
+          "event_type": "user_action"
+        }
+      ],
+      "input_path": "s3a://fin-sight/bronze",
+      "input_rows": 2394,
+      "output_paths": {
+        "behavior_activity_daily": "s3a://fin-sight/gold/behavior_activity_daily/run_id=local-20261125T160303777Z",
+        "investor_behavior_segments": "s3a://fin-sight/gold/investor_behavior_segments/run_id=local-20261125T160303777Z",
+        "market_cube": "s3a://fin-sight/gold/market_cube/run_id=local-20261125T160303777Z",
+        "market_daily": "s3a://fin-sight/gold/market_daily/run_id=local-20261125T160303777Z",
+        "market_metrics_long": "s3a://fin-sight/gold/market_metrics_long/run_id=local-20261125T160303777Z",
+        "market_rollup": "s3a://fin-sight/gold/market_rollup/run_id=local-20261125T160303777Z",
+        "market_source_pivot": "s3a://fin-sight/gold/market_source_pivot/run_id=local-20261125T160303777Z",
+        "market_time_series": "s3a://fin-sight/gold/market_time_series/run_id=local-20261125T160303777Z",
+        "market_windows_1d": "s3a://fin-sight/gold/market_windows_1d/run_id=local-20261125T160303777Z",
+        "market_windows_1m": "s3a://fin-sight/gold/market_windows_1m/run_id=local-20261125T160303777Z",
+        "market_windows_5m_rolling": "s3a://fin-sight/gold/market_windows_5m_rolling/run_id=local-20261125T160303777Z",
+        "portfolio_behavior_features": "s3a://fin-sight/gold/portfolio_behavior_features/run_id=local-20261125T160303777Z",
+        "portfolio_risk": "s3a://fin-sight/gold/portfolio_risk/run_id=local-20261125T160303777Z",
+        "portfolio_risk_views": "s3a://fin-sight/gold/portfolio_risk_views/run_id=local-20261125T160303777Z",
+        "user_activity_1d": "s3a://fin-sight/gold/user_activity_1d/run_id=local-20261125T160303777Z",
+        "user_activity_5m": "s3a://fin-sight/gold/user_activity_5m/run_id=local-20261125T160303777Z"
+      },
+      "rejected_by_rule_and_source": [
+        {
+          "count": 138,
+          "quality_error": "DUPLICATE_EVENT_ID",
+          "source": "kbs"
+        },
+        {
+          "count": 1444,
+          "quality_error": "DUPLICATE_EVENT_ID",
+          "source": "yahoo"
+        }
+      ],
+      "rejected_path": "s3a://fin-sight/quality/rejected/run_id=local-20261125T160303777Z",
+      "rejected_rows": 1582,
+      "run_id": "local-20261125T160303777Z",
+      "serving": {
+        "cutoffs": {
+          "market:1d": "2026-11-25T00:00:00+00:00",
+          "market:1m": "2026-11-25T15:58:00+00:00",
+          "market:5m_rolling": "2026-11-25T15:58:00+00:00",
+          "user_activity:1d": "2026-11-24T00:00:00+00:00",
+          "user_activity:5m": "2026-11-24T12:05:00+00:00"
+        },
+        "cutoffs_advanced": {
+          "market:1d": true,
+          "market:1m": true,
+          "market:5m_rolling": true,
+          "user_activity:1d": true,
+          "user_activity:5m": true
+        },
+        "writes": {
+          "investor_behavior_segments": {
+            "matched": 2,
+            "modified": 2,
+            "rows": 2,
+            "stale_skipped": 0,
+            "upserted": 0
+          },
+          "market_latest": {
+            "matched": 13,
+            "modified": 13,
+            "rows": 24,
+            "stale_skipped": 11,
+            "upserted": 0
+          },
+          "market_windows_1d": {
+            "matched": 10,
+            "modified": 10,
+            "rows": 10,
+            "stale_skipped": 0,
+            "upserted": 0
+          },
+          "market_windows_1m": {
+            "matched": 757,
+            "modified": 757,
+            "rows": 757,
+            "stale_skipped": 0,
+            "upserted": 0
+          },
+          "market_windows_5m_rolling": {
+            "matched": 3674,
+            "modified": 3674,
+            "rows": 3674,
+            "stale_skipped": 0,
+            "upserted": 0
+          },
+          "portfolio_risk_views": {
+            "matched": 2,
+            "modified": 2,
+            "rows": 2,
+            "stale_skipped": 0,
+            "upserted": 0
+          },
+          "user_activity_1d": {
+            "matched": 0,
+            "modified": 0,
+            "rows": 0,
+            "stale_skipped": 0,
+            "upserted": 0
+          },
+          "user_activity_5m": {
+            "matched": 1,
+            "modified": 1,
+            "rows": 1,
+            "stale_skipped": 0,
+            "upserted": 0
+          }
+        }
+      },
+      "silver_path": "s3a://fin-sight/silver/run_id=local-20261125T160303777Z",
+      "silver_rows": 812
+    }
+  },
+  "existing_mongodb": {
+    "collections": {
+      "portfolio_risk_views": 2,
+      "investor_behavior_segments": 3,
+      "stream_state": 9,
+      "lambda_state": 5,
+      "user_sessions": 1,
+      "asset_time_series_summary": 8734,
+      "pipeline_quality_metrics": 1936,
+      "latest_market_metrics": 24,
+      "user_activity_windows": 5
+    },
+    "ping": {
+      "samples": 100,
+      "p50_ms": 2.5697999999993044,
+      "p95_ms": 4.656999999999243,
+      "max_ms": 10.542999999999665
+    },
+    "latest_query": {
+      "samples": 100,
+      "p50_ms": 4.365600000000995,
+      "p95_ms": 8.24409999999989,
+      "max_ms": 14.344600000000355
+    },
+    "progress": [
+      {
+        "_id": "event_type_totals",
+        "progress": {
+          "_id": "progress|event_type_totals|29bf179f-3c80-4a82-882f-3a558693bbc7|95",
+          "kind": "progress",
+          "query_name": "event_type_totals",
+          "query_id": "c9161e84-a66f-4b9e-baf4-8c7e3602043e",
+          "query_run_id": "29bf179f-3c80-4a82-882f-3a558693bbc7",
+          "batch_id": 95,
+          "timestamp": "2026-12-13T10:53:13.681Z",
+          "num_input_rows": 21,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 1.33553803103536,
+          "duration_ms": {
+            "addBatch": 12974,
+            "commitOffsets": 353,
+            "getBatch": 6,
+            "latestOffset": 700,
+            "queryPlanning": 1286,
+            "triggerExecution": 15724,
+            "walCommit": 384
+          },
+          "watermark": null,
+          "max_event_time": null,
+          "state_rows_total": 4,
+          "state_rows_updated": 1,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 2808,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[market-quotes, trades, user-actions, portfolio-snapshots]]",
+              "start_offset": "{\"market-quotes\": {\"0\": 1000, \"1\": 694, \"2\": 787}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "end_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "latest_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "num_input_rows": 21,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "_id": "user_sessions",
+        "progress": {
+          "_id": "progress|user_sessions|dd1fb223-fe49-42b9-a05d-236812e104e2|1",
+          "kind": "progress",
+          "query_name": "user_sessions",
+          "query_id": "bb168d23-593b-4d2f-8341-1b4f3f942eb4",
+          "query_run_id": "dd1fb223-fe49-42b9-a05d-236812e104e2",
+          "batch_id": 1,
+          "timestamp": "2026-11-25T05:55:16.151Z",
+          "num_input_rows": 0,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 0,
+          "duration_ms": {
+            "addBatch": 1674,
+            "commitOffsets": 114,
+            "getBatch": 0,
+            "latestOffset": 18,
+            "queryPlanning": 65,
+            "triggerExecution": 2031,
+            "walCommit": 157
+          },
+          "watermark": "2026-11-24T11:57:00.217Z",
+          "max_event_time": null,
+          "state_rows_total": 10,
+          "state_rows_updated": 0,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 13048,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[trades, user-actions]]",
+              "start_offset": "{\"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}}",
+              "end_offset": "{\"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}}",
+              "latest_offset": "{\"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}}",
+              "num_input_rows": 0,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "_id": "user_activity_5m",
+        "progress": {
+          "_id": "progress|user_activity_5m|7299bac8-a93c-4ba5-985f-4c1ea3c095e5|1",
+          "kind": "progress",
+          "query_name": "user_activity_5m",
+          "query_id": "330e6104-312f-470c-8f14-6f3501ad9729",
+          "query_run_id": "7299bac8-a93c-4ba5-985f-4c1ea3c095e5",
+          "batch_id": 1,
+          "timestamp": "2026-11-25T05:55:15.261Z",
+          "num_input_rows": 0,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 0,
+          "duration_ms": {
+            "addBatch": 1919,
+            "commitOffsets": 109,
+            "getBatch": 0,
+            "latestOffset": 14,
+            "queryPlanning": 87,
+            "triggerExecution": 2272,
+            "walCommit": 138
+          },
+          "watermark": "2026-11-24T11:57:00.217Z",
+          "max_event_time": null,
+          "state_rows_total": 10,
+          "state_rows_updated": 0,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 7464,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[trades, user-actions]]",
+              "start_offset": "{\"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}}",
+              "end_offset": "{\"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}}",
+              "latest_offset": "{\"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}}",
+              "num_input_rows": 0,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "_id": "market_5m_rolling",
+        "progress": {
+          "_id": "progress|market_5m_rolling|8b0fb160-5777-4ec0-8ef0-6e6c1bb84454|191",
+          "kind": "progress",
+          "query_name": "market_5m_rolling",
+          "query_id": "96bccda7-c8d0-4057-8a2c-f6579bb504c5",
+          "query_run_id": "8b0fb160-5777-4ec0-8ef0-6e6c1bb84454",
+          "batch_id": 191,
+          "timestamp": "2026-12-13T10:53:29.431Z",
+          "num_input_rows": 0,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 0,
+          "duration_ms": {
+            "addBatch": 1707,
+            "commitOffsets": 134,
+            "getBatch": 0,
+            "latestOffset": 17,
+            "queryPlanning": 312,
+            "triggerExecution": 2346,
+            "walCommit": 135
+          },
+          "watermark": "2026-12-11T22:05:59.000Z",
+          "max_event_time": null,
+          "state_rows_total": 7,
+          "state_rows_updated": 0,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 206808,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[market-quotes]]",
+              "start_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}}",
+              "end_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}}",
+              "latest_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}}",
+              "num_input_rows": 0,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "_id": "event_gate",
+        "progress": {
+          "_id": "progress|event_gate|007ad738-b4d6-4890-abf4-6cc90af4f7ae|95",
+          "kind": "progress",
+          "query_name": "event_gate",
+          "query_id": "21cd387e-3702-4776-b45a-5003ef2f989c",
+          "query_run_id": "007ad738-b4d6-4890-abf4-6cc90af4f7ae",
+          "batch_id": 95,
+          "timestamp": "2026-12-13T10:53:13.419Z",
+          "num_input_rows": 21,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 1.5849056603773586,
+          "duration_ms": {
+            "addBatch": 10761,
+            "commitOffsets": 170,
+            "getBatch": 6,
+            "latestOffset": 957,
+            "queryPlanning": 930,
+            "triggerExecution": 13241,
+            "walCommit": 384
+          },
+          "watermark": null,
+          "max_event_time": null,
+          "state_rows_total": 0,
+          "state_rows_updated": 0,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 0,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[market-quotes, trades, user-actions, portfolio-snapshots]]",
+              "start_offset": "{\"market-quotes\": {\"0\": 1000, \"1\": 694, \"2\": 787}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "end_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "latest_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "num_input_rows": 21,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "_id": "market_1m",
+        "progress": {
+          "_id": "progress|market_1m|73db319d-17a3-4a19-a77f-cc6250dc1486|191",
+          "kind": "progress",
+          "query_name": "market_1m",
+          "query_id": "06743461-946c-4645-831e-337872dfcc14",
+          "query_run_id": "73db319d-17a3-4a19-a77f-cc6250dc1486",
+          "batch_id": 191,
+          "timestamp": "2026-12-13T10:53:31.554Z",
+          "num_input_rows": 0,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 0,
+          "duration_ms": {
+            "addBatch": 1522,
+            "commitOffsets": 184,
+            "getBatch": 0,
+            "latestOffset": 14,
+            "queryPlanning": 118,
+            "triggerExecution": 1971,
+            "walCommit": 124
+          },
+          "watermark": "2026-12-11T22:05:59.000Z",
+          "max_event_time": null,
+          "state_rows_total": 3,
+          "state_rows_updated": 0,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 52952,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[market-quotes]]",
+              "start_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}}",
+              "end_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}}",
+              "latest_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}}",
+              "num_input_rows": 0,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "_id": "curated_events",
+        "progress": {
+          "_id": "progress|curated_events|e78f3790-b1ab-46bd-bf5f-75af2817352d|95",
+          "kind": "progress",
+          "query_name": "curated_events",
+          "query_id": "9049784a-07a5-4420-9739-b0dcec27b7e3",
+          "query_run_id": "e78f3790-b1ab-46bd-bf5f-75af2817352d",
+          "batch_id": 95,
+          "timestamp": "2026-12-13T10:53:13.419Z",
+          "num_input_rows": 21,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 1.5580946728001188,
+          "duration_ms": {
+            "addBatch": 11041,
+            "commitOffsets": 131,
+            "getBatch": 5,
+            "latestOffset": 957,
+            "queryPlanning": 930,
+            "triggerExecution": 13476,
+            "walCommit": 384
+          },
+          "watermark": null,
+          "max_event_time": null,
+          "state_rows_total": 0,
+          "state_rows_updated": 0,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 0,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[market-quotes, trades, user-actions, portfolio-snapshots]]",
+              "start_offset": "{\"market-quotes\": {\"0\": 1000, \"1\": 694, \"2\": 787}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "end_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "latest_offset": "{\"market-quotes\": {\"0\": 1009, \"1\": 701, \"2\": 792}, \"trades\": {\"0\": 5, \"1\": 1, \"2\": 0}, \"user-actions\": {\"0\": 1, \"1\": 0, \"2\": 6}, \"portfolio-snapshots\": {\"0\": 0, \"1\": 0, \"2\": 11}}",
+              "num_input_rows": 21,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "frontend": [
+    {
+      "url": "http://127.0.0.1:5173/api/health",
+      "cold_ms": 12408.145900000001,
+      "samples": 20,
+      "p50_ms": 10.953800000002957,
+      "p95_ms": 20.223500000000058,
+      "max_ms": 28.28450000000157,
+      "statuses": {
+        "200": 20
+      }
+    },
+    {
+      "url": "http://127.0.0.1:5173/analytics",
+      "cold_ms": 5072.572400000001,
+      "samples": 20,
+      "p50_ms": 21.095900000000256,
+      "p95_ms": 35.151600000001054,
+      "max_ms": 46.41820000000007,
+      "statuses": {
+        "200": 20
+      }
+    },
+    {
+      "url": "http://127.0.0.1:5173/api/analytics/market/latest",
+      "cold_ms": 1576.7482999999993,
+      "samples": 20,
+      "p50_ms": 9.742600000001403,
+      "p95_ms": 26.620599999998376,
+      "max_ms": 28.398700000001554,
+      "statuses": {
+        "401": 20
+      }
+    },
+    {
+      "url": "http://127.0.0.1:5173/api/metrics",
+      "cold_ms": 419.8732999999993,
+      "samples": 20,
+      "p50_ms": 46.22580000000016,
+      "p95_ms": 86.48340000000098,
+      "max_ms": 101.69599999999991,
+      "statuses": {
+        "200": 20
+      }
+    }
+  ],
+  "spark_startup_ms": 37014.560300000005,
+  "gateway": {
+    "samples": 100,
+    "p50_ms": 10.0740000000078,
+    "p95_ms": 16.708099999988917,
+    "max_ms": 680.6310000000085,
+    "accepted": 100,
+    "burst_duration_ms": 1762.5622000000003
+  },
+  "end_to_end": {
+    "boundary": "HTTP send on host -> first successful MongoDB read of the matching symbol/source/time/price; includes 100ms polling and reads. Excludes frontend rendering. One event per symbol.",
+    "samples": [
+      {
+        "event_id": "12989c07-d4e5-47e2-91fb-51b2bf1bf9c1",
+        "asset_symbol": "PERF0001",
+        "sent_at_ms": 1797159507789,
+        "price": 100001,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21326
+      },
+      {
+        "event_id": "fba7b300-3158-4c10-92da-1abf9ded5cc8",
+        "asset_symbol": "PERF0008",
+        "sent_at_ms": 1797159507891,
+        "price": 100008,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21224
+      },
+      {
+        "event_id": "783f7d45-1668-4f63-b53b-e8f5ebb4133d",
+        "asset_symbol": "PERF0010",
+        "sent_at_ms": 1797159507912,
+        "price": 100010,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21203
+      },
+      {
+        "event_id": "054c632e-9c19-458d-8702-1666d0fd41c0",
+        "asset_symbol": "PERF0012",
+        "sent_at_ms": 1797159507939,
+        "price": 100012,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21176
+      },
+      {
+        "event_id": "7642ff8e-1d29-404a-ab5c-1486c253a8e3",
+        "asset_symbol": "PERF0018",
+        "sent_at_ms": 1797159508001,
+        "price": 100018,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21114
+      },
+      {
+        "event_id": "5b0c63f8-8f09-4ccc-9cd6-9bcbdafb8721",
+        "asset_symbol": "PERF0026",
+        "sent_at_ms": 1797159508076,
+        "price": 100026,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21039
+      },
+      {
+        "event_id": "c825d828-7f12-49dd-8cd2-285d1eb6a644",
+        "asset_symbol": "PERF0029",
+        "sent_at_ms": 1797159508102,
+        "price": 100029,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21013
+      },
+      {
+        "event_id": "b46bbda0-a7a0-41ce-a312-880603303038",
+        "asset_symbol": "PERF0031",
+        "sent_at_ms": 1797159508130,
+        "price": 100031,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20985
+      },
+      {
+        "event_id": "cf0d1864-9b08-4935-aa42-98892b2c3bef",
+        "asset_symbol": "PERF0034",
+        "sent_at_ms": 1797159508159,
+        "price": 100034,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20956
+      },
+      {
+        "event_id": "42f67a34-bcd9-4c4e-85d5-064d75d719e6",
+        "asset_symbol": "PERF0036",
+        "sent_at_ms": 1797159508179,
+        "price": 100036,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20936
+      },
+      {
+        "event_id": "e3d4c51a-0491-4ca2-bc6b-4516993a9397",
+        "asset_symbol": "PERF0043",
+        "sent_at_ms": 1797159508236,
+        "price": 100043,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20879
+      },
+      {
+        "event_id": "f21d9278-aa80-4ded-b344-7279eff51756",
+        "asset_symbol": "PERF0053",
+        "sent_at_ms": 1797159508341,
+        "price": 100053,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20774
+      },
+      {
+        "event_id": "bfe9e9b7-6ea1-4920-b6b6-0ac5cdedb462",
+        "asset_symbol": "PERF0056",
+        "sent_at_ms": 1797159508369,
+        "price": 100056,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20746
+      },
+      {
+        "event_id": "6ea18837-171b-47be-986f-ac76a1277211",
+        "asset_symbol": "PERF0058",
+        "sent_at_ms": 1797159508389,
+        "price": 100058,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20726
+      },
+      {
+        "event_id": "fc3ab9aa-9450-42b3-99ec-9adfbf5d228c",
+        "asset_symbol": "PERF0060",
+        "sent_at_ms": 1797159508408,
+        "price": 100060,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20707
+      },
+      {
+        "event_id": "d8daee79-9b9c-4b69-b4b9-951a9a156d33",
+        "asset_symbol": "PERF0061",
+        "sent_at_ms": 1797159508419,
+        "price": 100061,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20696
+      },
+      {
+        "event_id": "113601c0-353f-4b1b-a5ed-64df9663abd1",
+        "asset_symbol": "PERF0062",
+        "sent_at_ms": 1797159508429,
+        "price": 100062,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20686
+      },
+      {
+        "event_id": "5c84b25d-fc81-4ea9-8433-a8c936123f37",
+        "asset_symbol": "PERF0063",
+        "sent_at_ms": 1797159508440,
+        "price": 100063,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20675
+      },
+      {
+        "event_id": "7b33a61f-d152-47c4-b1e6-8d1ef9e91902",
+        "asset_symbol": "PERF0003",
+        "sent_at_ms": 1797159507816,
+        "price": 100003,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21299
+      },
+      {
+        "event_id": "fc42373b-7a10-462c-9fb0-71085df47fa9",
+        "asset_symbol": "PERF0006",
+        "sent_at_ms": 1797159507860,
+        "price": 100006,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21255
+      },
+      {
+        "event_id": "5cfb1635-450d-46dc-8754-d7e6e101eb7f",
+        "asset_symbol": "PERF0013",
+        "sent_at_ms": 1797159507949,
+        "price": 100013,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21166
+      },
+      {
+        "event_id": "af456da0-93d1-40cf-a664-c42751f162b1",
+        "asset_symbol": "PERF0015",
+        "sent_at_ms": 1797159507972,
+        "price": 100015,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21143
+      },
+      {
+        "event_id": "b6028844-c6e9-4846-bb44-a4d4b746b051",
+        "asset_symbol": "PERF0017",
+        "sent_at_ms": 1797159507992,
+        "price": 100017,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21123
+      },
+      {
+        "event_id": "50d1d524-426f-4f36-ac0e-a9df6cf2212e",
+        "asset_symbol": "PERF0020",
+        "sent_at_ms": 1797159508020,
+        "price": 100020,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 21095
+      },
+      {
+        "event_id": "c1b8ffbd-1ed0-4c70-96a9-32a829d50980",
+        "asset_symbol": "PERF0037",
+        "sent_at_ms": 1797159508189,
+        "price": 100037,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20926
+      },
+      {
+        "event_id": "00b7ebdf-1339-4509-b689-8c98f29f1160",
+        "asset_symbol": "PERF0038",
+        "sent_at_ms": 1797159508199,
+        "price": 100038,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20916
+      },
+      {
+        "event_id": "32f5e29d-66a6-4f66-a9e7-f267fe22f1e5",
+        "asset_symbol": "PERF0042",
+        "sent_at_ms": 1797159508229,
+        "price": 100042,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20886
+      },
+      {
+        "event_id": "2adaaaa2-500c-4236-a5c0-7ada8554fed3",
+        "asset_symbol": "PERF0045",
+        "sent_at_ms": 1797159508251,
+        "price": 100045,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20864
+      },
+      {
+        "event_id": "463795ae-fa30-42d2-a4ef-cb4cd136fa7d",
+        "asset_symbol": "PERF0048",
+        "sent_at_ms": 1797159508279,
+        "price": 100048,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20836
+      },
+      {
+        "event_id": "836e8072-9965-4c82-a3d1-e321690fb851",
+        "asset_symbol": "PERF0050",
+        "sent_at_ms": 1797159508300,
+        "price": 100050,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20815
+      },
+      {
+        "event_id": "b7a43e76-e035-4486-b5b9-c1c68b2b7ecc",
+        "asset_symbol": "PERF0054",
+        "sent_at_ms": 1797159508350,
+        "price": 100054,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20765
+      },
+      {
+        "event_id": "da5ad2cb-7253-4b61-800f-764040e405d7",
+        "asset_symbol": "PERF0057",
+        "sent_at_ms": 1797159508378,
+        "price": 100057,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20737
+      },
+      {
+        "event_id": "d6b16a88-2794-446f-afe1-fb4d151d45b5",
+        "asset_symbol": "PERF0064",
+        "sent_at_ms": 1797159508451,
+        "price": 100064,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20664
+      },
+      {
+        "event_id": "d71531b9-4795-4952-bf48-cf23ca2e8cd0",
+        "asset_symbol": "PERF0066",
+        "sent_at_ms": 1797159508475,
+        "price": 100066,
+        "observed_at_ms": 1797159529115,
+        "latency_ms": 20640
+      },
+      {
+        "event_id": "617e0c85-96a9-496f-a96e-4b74585916c9",
+        "asset_symbol": "PERF0000",
+        "sent_at_ms": 1797159507108,
+        "price": 100000,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 22233
+      },
+      {
+        "event_id": "2b6a0beb-00f5-4206-856e-5b97bdc16316",
+        "asset_symbol": "PERF0007",
+        "sent_at_ms": 1797159507874,
+        "price": 100007,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21467
+      },
+      {
+        "event_id": "e7d76976-dcd7-44dd-b68f-56079c92ccb5",
+        "asset_symbol": "PERF0016",
+        "sent_at_ms": 1797159507983,
+        "price": 100016,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21358
+      },
+      {
+        "event_id": "e40031e5-d6b2-4e57-84f6-1de459154cf5",
+        "asset_symbol": "PERF0019",
+        "sent_at_ms": 1797159508010,
+        "price": 100019,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21331
+      },
+      {
+        "event_id": "d077e514-087e-410a-93e8-7b65a46507dc",
+        "asset_symbol": "PERF0022",
+        "sent_at_ms": 1797159508038,
+        "price": 100022,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21303
+      },
+      {
+        "event_id": "9155a2db-4b44-48e0-8562-da286d59fbff",
+        "asset_symbol": "PERF0025",
+        "sent_at_ms": 1797159508067,
+        "price": 100025,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21274
+      },
+      {
+        "event_id": "6dd7eef3-2070-4d7b-b2f2-3dd7a0d08402",
+        "asset_symbol": "PERF0027",
+        "sent_at_ms": 1797159508084,
+        "price": 100027,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21257
+      },
+      {
+        "event_id": "390a37d1-f6e8-4898-8500-632f919d5f91",
+        "asset_symbol": "PERF0032",
+        "sent_at_ms": 1797159508139,
+        "price": 100032,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21202
+      },
+      {
+        "event_id": "16eb2ee2-ed35-4f40-8611-85c60055cd64",
+        "asset_symbol": "PERF0033",
+        "sent_at_ms": 1797159508149,
+        "price": 100033,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21192
+      },
+      {
+        "event_id": "2b445ae4-6cb3-4769-93ae-e5a197601661",
+        "asset_symbol": "PERF0035",
+        "sent_at_ms": 1797159508169,
+        "price": 100035,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21172
+      },
+      {
+        "event_id": "ee820092-428f-4b3a-a80a-1068d4f9a005",
+        "asset_symbol": "PERF0039",
+        "sent_at_ms": 1797159508208,
+        "price": 100039,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21133
+      },
+      {
+        "event_id": "d9d084c1-b39f-4024-a3be-211a52fa67ca",
+        "asset_symbol": "PERF0041",
+        "sent_at_ms": 1797159508222,
+        "price": 100041,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21119
+      },
+      {
+        "event_id": "59f6a089-7f75-4ad2-8e9d-dfc99fda4aa1",
+        "asset_symbol": "PERF0046",
+        "sent_at_ms": 1797159508260,
+        "price": 100046,
+        "observed_at_ms": 1797159529341,
+        "latency_ms": 21081
+      },
+      {
+        "event_id": "76527ef2-271a-4a98-8231-5087869ce562",
+        "asset_symbol": "PERF0049",
+        "sent_at_ms": 1797159508290,
+        "price": 100049,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21156
+      },
+      {
+        "event_id": "a983962b-caa7-41fe-af70-916871537a49",
+        "asset_symbol": "PERF0051",
+        "sent_at_ms": 1797159508310,
+        "price": 100051,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21136
+      },
+      {
+        "event_id": "b132c915-bbb0-4284-a007-e125fb5fc597",
+        "asset_symbol": "PERF0055",
+        "sent_at_ms": 1797159508359,
+        "price": 100055,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21087
+      },
+      {
+        "event_id": "7bcc7a2f-724e-4aaf-9387-b36cb673c1bc",
+        "asset_symbol": "PERF0065",
+        "sent_at_ms": 1797159508467,
+        "price": 100065,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 20979
+      },
+      {
+        "event_id": "527fdaa8-ecd1-4d22-9aae-d4972fc95255",
+        "asset_symbol": "PERF0002",
+        "sent_at_ms": 1797159507803,
+        "price": 100002,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21643
+      },
+      {
+        "event_id": "45ab5455-82b5-4f46-860a-daecbf96964a",
+        "asset_symbol": "PERF0004",
+        "sent_at_ms": 1797159507835,
+        "price": 100004,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21611
+      },
+      {
+        "event_id": "e62158f4-385b-4cc8-b637-d6b842069d40",
+        "asset_symbol": "PERF0005",
+        "sent_at_ms": 1797159507849,
+        "price": 100005,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21597
+      },
+      {
+        "event_id": "1e244f25-f4a5-4774-9c40-b366a123bf04",
+        "asset_symbol": "PERF0009",
+        "sent_at_ms": 1797159507902,
+        "price": 100009,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21544
+      },
+      {
+        "event_id": "fbccabda-b27a-466d-a0b3-a0ae175e08e4",
+        "asset_symbol": "PERF0011",
+        "sent_at_ms": 1797159507928,
+        "price": 100011,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21518
+      },
+      {
+        "event_id": "6d360c29-0144-4362-af8e-702ed5f49242",
+        "asset_symbol": "PERF0014",
+        "sent_at_ms": 1797159507960,
+        "price": 100014,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21486
+      },
+      {
+        "event_id": "34cd7bc4-3894-4aa6-8830-78e6dd1598e8",
+        "asset_symbol": "PERF0021",
+        "sent_at_ms": 1797159508029,
+        "price": 100021,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21417
+      },
+      {
+        "event_id": "bab125d4-1a58-476c-9724-583e2be2b49d",
+        "asset_symbol": "PERF0023",
+        "sent_at_ms": 1797159508049,
+        "price": 100023,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21397
+      },
+      {
+        "event_id": "3ddeb8f2-8e9a-4813-aba1-f8873e1f8512",
+        "asset_symbol": "PERF0024",
+        "sent_at_ms": 1797159508059,
+        "price": 100024,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21387
+      },
+      {
+        "event_id": "a57c7ae9-d368-4b3b-9c97-eb0c94ff464a",
+        "asset_symbol": "PERF0028",
+        "sent_at_ms": 1797159508093,
+        "price": 100028,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21353
+      },
+      {
+        "event_id": "68ebbd8f-7699-4f21-a6b7-bf9fa9869cb1",
+        "asset_symbol": "PERF0030",
+        "sent_at_ms": 1797159508117,
+        "price": 100030,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21329
+      },
+      {
+        "event_id": "1c173caa-bb42-4ca1-a85f-fa67f7ca53b0",
+        "asset_symbol": "PERF0040",
+        "sent_at_ms": 1797159508215,
+        "price": 100040,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21231
+      },
+      {
+        "event_id": "5574a73c-b2b2-463f-8623-1c12f94e5528",
+        "asset_symbol": "PERF0044",
+        "sent_at_ms": 1797159508243,
+        "price": 100044,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21203
+      },
+      {
+        "event_id": "691de2d4-d9a8-4eff-84ac-011e3a8f80e4",
+        "asset_symbol": "PERF0047",
+        "sent_at_ms": 1797159508270,
+        "price": 100047,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21176
+      },
+      {
+        "event_id": "71832cfc-5f23-4409-b857-eeabd87ab37e",
+        "asset_symbol": "PERF0052",
+        "sent_at_ms": 1797159508329,
+        "price": 100052,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21117
+      },
+      {
+        "event_id": "4cf8f75f-8503-4a6e-9420-71773f9a360a",
+        "asset_symbol": "PERF0059",
+        "sent_at_ms": 1797159508399,
+        "price": 100059,
+        "observed_at_ms": 1797159529446,
+        "latency_ms": 21047
+      },
+      {
+        "event_id": "360c54a0-1f36-48b6-b5a3-2199eac9ab87",
+        "asset_symbol": "PERF0080",
+        "sent_at_ms": 1797159508630,
+        "price": 100080,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24633
+      },
+      {
+        "event_id": "7c47a056-c3c5-432a-92ce-91de233a788d",
+        "asset_symbol": "PERF0095",
+        "sent_at_ms": 1797159508798,
+        "price": 100095,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24465
+      },
+      {
+        "event_id": "16a670e8-50e4-4126-a9c2-86977f952e57",
+        "asset_symbol": "PERF0097",
+        "sent_at_ms": 1797159508819,
+        "price": 100097,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24444
+      },
+      {
+        "event_id": "24bb4633-ed39-4e63-82db-2c3810806c7f",
+        "asset_symbol": "PERF0098",
+        "sent_at_ms": 1797159508839,
+        "price": 100098,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24424
+      },
+      {
+        "event_id": "6a377f0f-9e2a-481f-8870-4ddd8e68c386",
+        "asset_symbol": "PERF0074",
+        "sent_at_ms": 1797159508562,
+        "price": 100074,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24701
+      },
+      {
+        "event_id": "f9d482ea-7db2-4505-afcb-9ecf94a01d6f",
+        "asset_symbol": "PERF0076",
+        "sent_at_ms": 1797159508582,
+        "price": 100076,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24681
+      },
+      {
+        "event_id": "dd5bb7f0-22e6-4447-ae11-8a3664261103",
+        "asset_symbol": "PERF0086",
+        "sent_at_ms": 1797159508693,
+        "price": 100086,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24570
+      },
+      {
+        "event_id": "eaa29f78-942c-4639-b3af-2974eb3d35bd",
+        "asset_symbol": "PERF0088",
+        "sent_at_ms": 1797159508719,
+        "price": 100088,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24544
+      },
+      {
+        "event_id": "401d7784-aac3-4dad-a1a6-4b95ea204257",
+        "asset_symbol": "PERF0093",
+        "sent_at_ms": 1797159508777,
+        "price": 100093,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24486
+      },
+      {
+        "event_id": "626c85ba-bf6f-4ba9-a989-a6a7dbdaefe2",
+        "asset_symbol": "PERF0099",
+        "sent_at_ms": 1797159508857,
+        "price": 100099,
+        "observed_at_ms": 1797159533263,
+        "latency_ms": 24406
+      },
+      {
+        "event_id": "709bdfee-96b6-4e69-8601-05587a285fea",
+        "asset_symbol": "PERF0069",
+        "sent_at_ms": 1797159508508,
+        "price": 100069,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25100
+      },
+      {
+        "event_id": "d1c74de4-390f-4cad-bf39-ad5578c15dfc",
+        "asset_symbol": "PERF0070",
+        "sent_at_ms": 1797159508517,
+        "price": 100070,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25091
+      },
+      {
+        "event_id": "71a92d11-cb1d-4af4-bcd7-4df2249c09ff",
+        "asset_symbol": "PERF0072",
+        "sent_at_ms": 1797159508539,
+        "price": 100072,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25069
+      },
+      {
+        "event_id": "bd01187b-fdd9-451a-a000-0f02704bb6b1",
+        "asset_symbol": "PERF0073",
+        "sent_at_ms": 1797159508552,
+        "price": 100073,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25056
+      },
+      {
+        "event_id": "6d57ce78-f50f-482a-bd6f-ea5ca17373c8",
+        "asset_symbol": "PERF0077",
+        "sent_at_ms": 1797159508592,
+        "price": 100077,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25016
+      },
+      {
+        "event_id": "17afce8b-9bf3-4d13-b6c0-99967d3a13cf",
+        "asset_symbol": "PERF0078",
+        "sent_at_ms": 1797159508607,
+        "price": 100078,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25001
+      },
+      {
+        "event_id": "93fca307-c60c-4851-b859-755235ce0e5e",
+        "asset_symbol": "PERF0082",
+        "sent_at_ms": 1797159508648,
+        "price": 100082,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24960
+      },
+      {
+        "event_id": "2a7d75d5-0e2f-411d-82ed-4bcef9819c13",
+        "asset_symbol": "PERF0083",
+        "sent_at_ms": 1797159508658,
+        "price": 100083,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24950
+      },
+      {
+        "event_id": "8cf915a8-4960-4d5c-8e02-0a74e1a93633",
+        "asset_symbol": "PERF0084",
+        "sent_at_ms": 1797159508670,
+        "price": 100084,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24938
+      },
+      {
+        "event_id": "a9bacadd-802f-4942-938a-d1e640321d4c",
+        "asset_symbol": "PERF0085",
+        "sent_at_ms": 1797159508682,
+        "price": 100085,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24926
+      },
+      {
+        "event_id": "06a3677c-4c5f-48ab-9e37-f41ed85a22bd",
+        "asset_symbol": "PERF0092",
+        "sent_at_ms": 1797159508767,
+        "price": 100092,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24841
+      },
+      {
+        "event_id": "54d050a1-017a-4bb3-a909-488ab5f76d21",
+        "asset_symbol": "PERF0094",
+        "sent_at_ms": 1797159508788,
+        "price": 100094,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24820
+      },
+      {
+        "event_id": "8935845c-775a-485c-89a5-cd109e3a1bcb",
+        "asset_symbol": "PERF0067",
+        "sent_at_ms": 1797159508486,
+        "price": 100067,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25122
+      },
+      {
+        "event_id": "51f37996-1a4a-4f4e-901b-41f96df6f246",
+        "asset_symbol": "PERF0068",
+        "sent_at_ms": 1797159508498,
+        "price": 100068,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25110
+      },
+      {
+        "event_id": "773bd263-c8dc-4916-bbff-fbe55ffc4b10",
+        "asset_symbol": "PERF0071",
+        "sent_at_ms": 1797159508526,
+        "price": 100071,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25082
+      },
+      {
+        "event_id": "8800db1b-8213-447f-afac-0e0c49c164fc",
+        "asset_symbol": "PERF0075",
+        "sent_at_ms": 1797159508571,
+        "price": 100075,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 25037
+      },
+      {
+        "event_id": "f58f0fc4-5742-4da8-92df-94b12cc632e7",
+        "asset_symbol": "PERF0079",
+        "sent_at_ms": 1797159508616,
+        "price": 100079,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24992
+      },
+      {
+        "event_id": "c817586a-4f52-4032-9063-878b5e6813a5",
+        "asset_symbol": "PERF0081",
+        "sent_at_ms": 1797159508639,
+        "price": 100081,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24969
+      },
+      {
+        "event_id": "6b6c4c1a-3bc9-47e4-867f-eb3c6500f41a",
+        "asset_symbol": "PERF0087",
+        "sent_at_ms": 1797159508703,
+        "price": 100087,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24905
+      },
+      {
+        "event_id": "1a0573f3-df49-4293-9315-d4d30cf413d5",
+        "asset_symbol": "PERF0089",
+        "sent_at_ms": 1797159508731,
+        "price": 100089,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24877
+      },
+      {
+        "event_id": "b7bcbe8b-b86d-47ad-8fbf-d0c49cb99536",
+        "asset_symbol": "PERF0090",
+        "sent_at_ms": 1797159508742,
+        "price": 100090,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24866
+      },
+      {
+        "event_id": "f63b07ba-71c9-42db-9fcc-dd89d759e0c0",
+        "asset_symbol": "PERF0091",
+        "sent_at_ms": 1797159508752,
+        "price": 100091,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24856
+      },
+      {
+        "event_id": "93204a15-374e-4dcf-bd16-8c1e6675026a",
+        "asset_symbol": "PERF0096",
+        "sent_at_ms": 1797159508808,
+        "price": 100096,
+        "observed_at_ms": 1797159533608,
+        "latency_ms": 24800
+      }
+    ],
+    "p50_ms": 21299,
+    "p95_ms": 25069,
+    "max_ms": 25122,
+    "missing": [],
+    "sample_count": 100
+  },
+  "benchmark_kafka_before_bronze": {
+    "group": "perf-20261213T105713971Z-bronze",
+    "partitions": [
+      {
+        "topic": "perf-20261213T105713971Z",
+        "partition": 0,
+        "earliest_offset": 0,
+        "log_end_offset": 40,
+        "committed_offset": null,
+        "expired_before_committed": null,
+        "readable_backlog": null,
+        "lag": null
+      },
+      {
+        "topic": "perf-20261213T105713971Z",
+        "partition": 1,
+        "earliest_offset": 0,
+        "log_end_offset": 30,
+        "committed_offset": null,
+        "expired_before_committed": null,
+        "readable_backlog": null,
+        "lag": null
+      },
+      {
+        "topic": "perf-20261213T105713971Z",
+        "partition": 2,
+        "earliest_offset": 0,
+        "log_end_offset": 30,
+        "committed_offset": null,
+        "expired_before_committed": null,
+        "readable_backlog": null,
+        "lag": null
+      }
+    ],
+    "known_lag_total": 0,
+    "uncommitted_partitions": 3
+  },
+  "bronze": {
+    "counters": {
+      "received": 100,
+      "accepted": 100,
+      "rejected": 0,
+      "duplicate": 0,
+      "null_required": 0,
+      "unknown_symbol": 0,
+      "by_source": {
+        "benchmark": {
+          "received": 100,
+          "accepted": 100
+        }
+      }
+    },
+    "duration_seconds": 0.7006801339999811
+  },
+  "benchmark_kafka_after_bronze": {
+    "group": "perf-20261213T105713971Z-bronze",
+    "partitions": [
+      {
+        "topic": "perf-20261213T105713971Z",
+        "partition": 0,
+        "earliest_offset": 0,
+        "log_end_offset": 40,
+        "committed_offset": 40,
+        "expired_before_committed": 0,
+        "readable_backlog": 0,
+        "lag": 0
+      },
+      {
+        "topic": "perf-20261213T105713971Z",
+        "partition": 1,
+        "earliest_offset": 0,
+        "log_end_offset": 30,
+        "committed_offset": 30,
+        "expired_before_committed": 0,
+        "readable_backlog": 0,
+        "lag": 0
+      },
+      {
+        "topic": "perf-20261213T105713971Z",
+        "partition": 2,
+        "earliest_offset": 0,
+        "log_end_offset": 30,
+        "committed_offset": 30,
+        "expired_before_committed": 0,
+        "readable_backlog": 0,
+        "lag": 0
+      }
+    ],
+    "known_lag_total": 0,
+    "uncommitted_partitions": 0
+  },
+  "batch": {
+    "wall_duration_ms": 108308.32199999999,
+    "metadata": {
+      "accepted_by_event_type": [
+        {
+          "count": 100,
+          "event_type": "market_quote"
+        }
+      ],
+      "code_version": "sha256:c21c4dcb559835311416ba8bd8d674a6de7e8af90f9a54ef523df65f75ddb6f2",
+      "completed_at": "2026-12-13T11:00:45.916892Z",
+      "configuration": {},
+      "currency_normalization": {
+        "index_unit": "PTS",
+        "legacy_usd_before": null,
+        "legacy_usd_sources": [],
+        "policy": "reference-snapshot-v2",
+        "rate_date": null,
+        "rate_source": null,
+        "target_currency": "VND",
+        "usd_vnd_rate": null
+      },
+      "duration_seconds": 83.949,
+      "input_date_range": {
+        "end_inclusive": null,
+        "start_inclusive": null
+      },
+      "input_partitions": [
+        {
+          "event_date": "2026-12-13",
+          "event_type": "market_quote"
+        }
+      ],
+      "input_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/bronze",
+      "input_rows": 100,
+      "outliers_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/quality/outliers/run_id=perf-20261213T105713971Z",
+      "output_paths": {
+        "behavior_activity_daily": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/behavior_activity_daily/run_id=perf-20261213T105713971Z",
+        "data_quality_daily": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/data_quality_daily/run_id=perf-20261213T105713971Z",
+        "market_cube": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_cube/run_id=perf-20261213T105713971Z",
+        "market_daily": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_daily/run_id=perf-20261213T105713971Z",
+        "market_daily_filled": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_daily_filled/run_id=perf-20261213T105713971Z",
+        "market_metrics_long": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_metrics_long/run_id=perf-20261213T105713971Z",
+        "market_rollup": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_rollup/run_id=perf-20261213T105713971Z",
+        "market_source_pivot": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_source_pivot/run_id=perf-20261213T105713971Z",
+        "market_time_series": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_time_series/run_id=perf-20261213T105713971Z",
+        "portfolio_behavior_features": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/portfolio_behavior_features/run_id=perf-20261213T105713971Z",
+        "portfolio_risk": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/portfolio_risk/run_id=perf-20261213T105713971Z"
+      },
+      "preprocessing": {
+        "late_arrival_seconds": 600,
+        "max_fill_days": 3,
+        "outliers": {
+          "centered": false,
+          "flat_jump": 0.2,
+          "min_history": 5,
+          "min_jump": 0.1,
+          "threshold": 5,
+          "window_rows": 20
+        }
+      },
+      "price_outlier_rows": 0,
+      "rejected_by_rule_and_source": [],
+      "rejected_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/quality/rejected/run_id=perf-20261213T105713971Z",
+      "rejected_rows": 0,
+      "run_id": "perf-20261213T105713971Z",
+      "serving": null,
+      "silver_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/silver/run_id=perf-20261213T105713971Z",
+      "silver_rows": 100,
+      "started_at": "2026-12-13T10:59:21.967569Z",
+      "trust_partition_dates": false
+    }
+  },
+  "benchmark_storage": {
+    "base_uri": "s3://fin-sight/benchmarks/perf-20261213T105713971Z",
+    "stages": {
+      "bronze": {
+        "scope": "all landed runs",
+        "parquet_files": 1,
+        "bytes": 19127,
+        "physical_rows": 100
+      },
+      "silver": {
+        "scope": "latest completed batch run only",
+        "parquet_files": 4,
+        "bytes": 55232,
+        "physical_rows": 100
+      },
+      "gold": {
+        "scope": "latest completed batch run only",
+        "parquet_files": 10,
+        "bytes": 50952,
+        "physical_rows": 1206
+      }
+    },
+    "latest_batch": {
+      "accepted_by_event_type": [
+        {
+          "count": 100,
+          "event_type": "market_quote"
+        }
+      ],
+      "code_version": "sha256:c21c4dcb559835311416ba8bd8d674a6de7e8af90f9a54ef523df65f75ddb6f2",
+      "completed_at": "2026-12-13T11:00:45.916892Z",
+      "configuration": {},
+      "currency_normalization": {
+        "index_unit": "PTS",
+        "legacy_usd_before": null,
+        "legacy_usd_sources": [],
+        "policy": "reference-snapshot-v2",
+        "rate_date": null,
+        "rate_source": null,
+        "target_currency": "VND",
+        "usd_vnd_rate": null
+      },
+      "duration_seconds": 83.949,
+      "input_date_range": {
+        "end_inclusive": null,
+        "start_inclusive": null
+      },
+      "input_partitions": [
+        {
+          "event_date": "2026-12-13",
+          "event_type": "market_quote"
+        }
+      ],
+      "input_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/bronze",
+      "input_rows": 100,
+      "outliers_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/quality/outliers/run_id=perf-20261213T105713971Z",
+      "output_paths": {
+        "behavior_activity_daily": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/behavior_activity_daily/run_id=perf-20261213T105713971Z",
+        "data_quality_daily": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/data_quality_daily/run_id=perf-20261213T105713971Z",
+        "market_cube": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_cube/run_id=perf-20261213T105713971Z",
+        "market_daily": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_daily/run_id=perf-20261213T105713971Z",
+        "market_daily_filled": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_daily_filled/run_id=perf-20261213T105713971Z",
+        "market_metrics_long": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_metrics_long/run_id=perf-20261213T105713971Z",
+        "market_rollup": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_rollup/run_id=perf-20261213T105713971Z",
+        "market_source_pivot": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_source_pivot/run_id=perf-20261213T105713971Z",
+        "market_time_series": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/market_time_series/run_id=perf-20261213T105713971Z",
+        "portfolio_behavior_features": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/portfolio_behavior_features/run_id=perf-20261213T105713971Z",
+        "portfolio_risk": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/gold/portfolio_risk/run_id=perf-20261213T105713971Z"
+      },
+      "preprocessing": {
+        "late_arrival_seconds": 600,
+        "max_fill_days": 3,
+        "outliers": {
+          "centered": false,
+          "flat_jump": 0.2,
+          "min_history": 5,
+          "min_jump": 0.1,
+          "threshold": 5,
+          "window_rows": 20
+        }
+      },
+      "price_outlier_rows": 0,
+      "rejected_by_rule_and_source": [],
+      "rejected_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/quality/rejected/run_id=perf-20261213T105713971Z",
+      "rejected_rows": 0,
+      "run_id": "perf-20261213T105713971Z",
+      "serving": null,
+      "silver_path": "s3a://fin-sight/benchmarks/perf-20261213T105713971Z/silver/run_id=perf-20261213T105713971Z",
+      "silver_rows": 100,
+      "started_at": "2026-12-13T10:59:21.967569Z",
+      "trust_partition_dates": false
+    }
+  },
+  "benchmark_mongodb": {
+    "collections": {
+      "latest_market_metrics": 100,
+      "pipeline_quality_metrics": 6,
+      "asset_time_series_summary": 100
+    },
+    "ping": {
+      "samples": 100,
+      "p50_ms": 2.0315000000118744,
+      "p95_ms": 3.217099999979837,
+      "max_ms": 4.7233999999880325
+    },
+    "latest_query": {
+      "samples": 100,
+      "p50_ms": 3.7210999999952037,
+      "p95_ms": 7.287300000025425,
+      "max_ms": 8.277499999996508
+    },
+    "progress": [
+      {
+        "_id": "market_1m",
+        "progress": {
+          "_id": "progress|market_1m|088a24a4-150e-4c00-ba18-651067183a11|2",
+          "kind": "progress",
+          "query_name": "market_1m",
+          "query_id": "20358560-c7b0-41ab-b02c-0b83be1153ef",
+          "query_run_id": "088a24a4-150e-4c00-ba18-651067183a11",
+          "batch_id": 2,
+          "timestamp": "2026-12-13T10:59:00.000Z",
+          "num_input_rows": 0,
+          "input_rows_per_second": 0,
+          "processed_rows_per_second": 0,
+          "duration_ms": {
+            "addBatch": 2899,
+            "commitOffsets": 64,
+            "getBatch": 0,
+            "latestOffset": 16,
+            "queryPlanning": 215,
+            "triggerExecution": 3316,
+            "walCommit": 101
+          },
+          "watermark": "2026-12-13T10:48:28.857Z",
+          "max_event_time": null,
+          "state_rows_total": 200,
+          "state_rows_updated": 0,
+          "rows_dropped_by_watermark": 0,
+          "state_memory_bytes": 102944,
+          "sources": [
+            {
+              "description": "KafkaV2[Subscribe[perf-20261213T105713971Z]]",
+              "start_offset": "{\"perf-20261213T105713971Z\": {\"0\": 40, \"1\": 30, \"2\": 30}}",
+              "end_offset": "{\"perf-20261213T105713971Z\": {\"0\": 40, \"1\": 30, \"2\": 30}}",
+              "latest_offset": "{\"perf-20261213T105713971Z\": {\"0\": 40, \"1\": 30, \"2\": 30}}",
+              "num_input_rows": 0,
+              "metrics": {
+                "avgOffsetsBehindLatest": "0.0",
+                "maxOffsetsBehindLatest": "0",
+                "minOffsetsBehindLatest": "0"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "completed_at": "2026-12-13T11:00:54.618Z",
+  "existing_stream_lag_reference_at": "2026-12-13T10:57:13.972Z",
+  "existing_stream_lag": [
+    {
+      "query": "event_type_totals",
+      "progress_age_seconds": 240.291,
+      "partitions": [
+        {
+          "topic": "market-quotes",
+          "partition": 0,
+          "processed_end_offset": 1009,
+          "log_end_offset": 1009,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 1,
+          "processed_end_offset": 701,
+          "log_end_offset": 701,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 2,
+          "processed_end_offset": 792,
+          "log_end_offset": 792,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 0,
+          "processed_end_offset": 5,
+          "log_end_offset": 5,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 1,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 2,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 0,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 2,
+          "processed_end_offset": 6,
+          "log_end_offset": 6,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 0,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 2,
+          "processed_end_offset": 11,
+          "log_end_offset": 11,
+          "lag": 0
+        }
+      ]
+    },
+    {
+      "query": "user_sessions",
+      "progress_age_seconds": 1573317.821,
+      "partitions": [
+        {
+          "topic": "trades",
+          "partition": 0,
+          "processed_end_offset": 5,
+          "log_end_offset": 5,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 1,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 2,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 0,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 2,
+          "processed_end_offset": 6,
+          "log_end_offset": 6,
+          "lag": 0
+        }
+      ]
+    },
+    {
+      "query": "user_activity_5m",
+      "progress_age_seconds": 1573318.711,
+      "partitions": [
+        {
+          "topic": "trades",
+          "partition": 0,
+          "processed_end_offset": 5,
+          "log_end_offset": 5,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 1,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 2,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 0,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 2,
+          "processed_end_offset": 6,
+          "log_end_offset": 6,
+          "lag": 0
+        }
+      ]
+    },
+    {
+      "query": "market_5m_rolling",
+      "progress_age_seconds": 224.541,
+      "partitions": [
+        {
+          "topic": "market-quotes",
+          "partition": 0,
+          "processed_end_offset": 1009,
+          "log_end_offset": 1009,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 1,
+          "processed_end_offset": 701,
+          "log_end_offset": 701,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 2,
+          "processed_end_offset": 792,
+          "log_end_offset": 792,
+          "lag": 0
+        }
+      ]
+    },
+    {
+      "query": "event_gate",
+      "progress_age_seconds": 240.553,
+      "partitions": [
+        {
+          "topic": "market-quotes",
+          "partition": 0,
+          "processed_end_offset": 1009,
+          "log_end_offset": 1009,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 1,
+          "processed_end_offset": 701,
+          "log_end_offset": 701,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 2,
+          "processed_end_offset": 792,
+          "log_end_offset": 792,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 0,
+          "processed_end_offset": 5,
+          "log_end_offset": 5,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 1,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 2,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 0,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 2,
+          "processed_end_offset": 6,
+          "log_end_offset": 6,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 0,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 2,
+          "processed_end_offset": 11,
+          "log_end_offset": 11,
+          "lag": 0
+        }
+      ]
+    },
+    {
+      "query": "market_1m",
+      "progress_age_seconds": 222.418,
+      "partitions": [
+        {
+          "topic": "market-quotes",
+          "partition": 0,
+          "processed_end_offset": 1009,
+          "log_end_offset": 1009,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 1,
+          "processed_end_offset": 701,
+          "log_end_offset": 701,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 2,
+          "processed_end_offset": 792,
+          "log_end_offset": 792,
+          "lag": 0
+        }
+      ]
+    },
+    {
+      "query": "curated_events",
+      "progress_age_seconds": 240.553,
+      "partitions": [
+        {
+          "topic": "market-quotes",
+          "partition": 0,
+          "processed_end_offset": 1009,
+          "log_end_offset": 1009,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 1,
+          "processed_end_offset": 701,
+          "log_end_offset": 701,
+          "lag": 0
+        },
+        {
+          "topic": "market-quotes",
+          "partition": 2,
+          "processed_end_offset": 792,
+          "log_end_offset": 792,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 0,
+          "processed_end_offset": 5,
+          "log_end_offset": 5,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 1,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "trades",
+          "partition": 2,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 0,
+          "processed_end_offset": 1,
+          "log_end_offset": 1,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "user-actions",
+          "partition": 2,
+          "processed_end_offset": 6,
+          "log_end_offset": 6,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 0,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 1,
+          "processed_end_offset": 0,
+          "log_end_offset": 0,
+          "lag": 0
+        },
+        {
+          "topic": "portfolio-snapshots",
+          "partition": 2,
+          "processed_end_offset": 11,
+          "log_end_offset": 11,
+          "lag": 0
+        }
+      ]
+    }
+  ],
+  "runtime_image_ids": {
+    "finsight-ingestion:dev": "sha256:10b77ef9f2b4ebfeb20321484879d961fb53d9a4e0fb77fa6676c0b5ca9983f8",
+    "finsight-streaming:dev": "sha256:a774d6ca9cb72aef82194c681eb4ed28c680acb7f65c4328f31ee05a5c3245ae",
+    "apache/kafka:4.3.1": "sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837",
+    "mongo:8.0.34": "sha256:b9924c330a8bbc5800fe9c69f04a84e221eca7b28fd049a0354147d9908fa142"
+  },
+  "validation": {
+    "passed": true,
+    "checks": [
+      "100 unique events acknowledged and visible",
+      "Bronze and Silver rows reconcile",
+      "zero rejected rows",
+      "Gold output present",
+      "Kafka probe offsets committed with zero lag"
+    ]
+  }
+}

@@ -4,6 +4,44 @@ Kubernetes is the assessed deployment target. Docker Compose remains the fast lo
 
 Spark runs **on Kubernetes**, not in local mode: the speed-layer Deployment and the nightly batch CronJob are Spark drivers (client mode) that create executor pods through the `finsight-spark` service account (`spark-rbac.yaml`). The speed layer keeps 2 executors; the batch job uses dynamic allocation (1–3 executors, shuffle tracking).
 
+## Continue the local Kubernetes environment
+
+The local cluster uses context `docker-desktop` and namespace `finsight`.
+Keep Docker Desktop running; the application workloads run in Kubernetes.
+Expose the production frontend in a terminal:
+
+```powershell
+kubectl -n finsight port-forward service/finsight-app 5173:80 --address 127.0.0.1
+```
+
+Open `http://127.0.0.1:5173/analytics`. Inspect the running platform and Spark executors:
+
+```powershell
+kubectl -n finsight get pods -o wide
+kubectl -n finsight get pods -l spark-role=executor -o wide
+kubectl -n finsight logs deployment/finsight-market-collector --tail=5
+```
+
+`deploy/k8s/collector.yaml` runs real source collection every 300 seconds and
+keeps its delivery outbox in a PVC. Before its first deployment, prepare local
+secrets and the explicitly configured reference FX snapshot from `.env`:
+
+```powershell
+python deploy/prepare-local-k8s.py
+kubectl apply -f .tmp/k8s/platform-secrets.json
+kubectl apply -f .tmp/k8s/currency-config.json
+kubectl apply -f deploy/k8s/collector.yaml
+```
+
+The frozen full replay uses `python deploy/run-kubernetes-audit.py`. Its input
+is the previously exported and independently checked 550,562-event snapshot;
+this command is specific to that audit and requires its ignored local files.
+`python deploy/finalize-kubernetes-audit.py` requires passing verification,
+archives aggregate proof under `.tmp/k8s-full`, checks zero Kafka lag, copies
+the audited Bronze history into the canonical root, then enables continuous
+collection, streaming and the nightly rebuild. Do not remove the state PVCs
+when restarting the environment.
+
 ## Local five-minute test on Windows
 
 Run commands from the repository root. Keep Docker Desktop running and prevent

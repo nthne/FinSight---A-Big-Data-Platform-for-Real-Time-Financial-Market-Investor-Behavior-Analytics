@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Mapping
+from threading import Event
 from typing import Any
 
 
@@ -54,10 +56,12 @@ class ConfluentKafkaPublisher:
 
     def publish(self, topic: str, key: str, value: Mapping[str, Any]) -> None:
         errors: list[str] = []
+        delivered = Event()
 
         def on_delivery(error, _message) -> None:
             if error is not None:
                 errors.append(str(error))
+            delivered.set()
 
         try:
             self._producer.produce(
@@ -69,9 +73,15 @@ class ConfluentKafkaPublisher:
         except BufferError as error:
             raise KafkaPublishError("Kafka producer queue is full") from error
 
-        outstanding = self._producer.flush(self._flush_timeout)
-        if outstanding:
-            raise KafkaPublishError(f"Kafka delivery timed out with {outstanding} record(s) pending")
+        # The gateway shares a producer across concurrent requests. Flushing
+        # its entire queue makes one request wait for unrelated publications.
+        # Poll delivery callbacks until this record is acknowledged instead.
+        deadline = time.monotonic() + self._flush_timeout
+        while not delivered.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise KafkaPublishError("Kafka delivery timed out before this record was acknowledged")
+            self._producer.poll(min(0.01, remaining))
         if errors:
             raise KafkaPublishError(errors[0])
 
