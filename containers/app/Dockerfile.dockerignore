@@ -1,5 +1,6 @@
 .git
 .codex_tmp
+.tmp
 .env
 .env.*
 !.env.example

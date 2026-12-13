@@ -66,6 +66,7 @@ spec:
                   --eval "quit(db.adminCommand('ping').ok ? 0 : 1)"
             failureThreshold: 30
             periodSeconds: 5
+            timeoutSeconds: 5
           readinessProbe:
             exec:
               command:
@@ -90,6 +91,9 @@ spec:
               cpu: "1"
               memory: 1Gi
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]

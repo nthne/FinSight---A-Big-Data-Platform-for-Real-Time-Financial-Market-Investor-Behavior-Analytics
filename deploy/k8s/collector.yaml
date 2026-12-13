@@ -1,0 +1,108 @@
+# Real provider collection; the outbox persists across pod replacements.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: finsight-market-collector-state
+  namespace: finsight
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finsight-market-collector
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: finsight-market-collector
+  template:
+    metadata:
+      labels:
+        app: finsight-market-collector
+        app.kubernetes.io/part-of: finsight
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: collector
+          image: finsight-collector:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: finsight-platform-config
+            - configMapRef:
+                name: finsight-currency-config
+          env:
+            - name: SUPABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: finsight-platform-secrets
+                  key: supabase-url
+            - name: SUPABASE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: finsight-platform-secrets
+                  key: supabase-secret-key
+            - name: INGESTION_GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: finsight-platform-secrets
+                  key: gateway-token
+            - name: ALPHA_VANTAGE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: finsight-platform-secrets
+                  key: alpha-vantage-api-key
+                  optional: true
+            - name: MARKET_COLLECTION_INTERVAL_SECONDS
+              value: "300"
+            - name: MARKET_COLLECTOR_STATE_DIR
+              value: /app/state
+          volumeMounts:
+            - name: state
+              mountPath: /app/state
+            - name: temp
+              mountPath: /tmp
+          readinessProbe:
+            exec:
+              command: [node, ingestion/collectors/healthcheck.mjs]
+            initialDelaySeconds: 45
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: [node, -e, "process.kill(1, 0)"]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: finsight-market-collector-state
+        - name: temp
+          emptyDir: {}

@@ -14,6 +14,48 @@ The shared dashboard covers ingestion, Kafka lag, Structured Streaming progress,
 
 The application exporter intentionally contains no user IDs, symbols, tokens or database URI. Its counters are process-local and reset after a pod restart. Prometheus treats that as a counter reset. Spark metrics are the latest persisted `StreamingQueryProgress` documents, so they survive an app restart.
 
+## Local measurements, including P95
+
+With the integration stack and frontend running, execute from the repository root:
+
+```powershell
+npm.cmd run benchmark:pipeline -- --events 100 --output docs/evidence/pipeline-measurement-local.json
+```
+
+This requires Docker access and the existing `finsight-ingestion:dev` and
+`finsight-streaming:dev` images. It reads the current repository code through a
+read-only mount. It measures Gateway HTTP acknowledgment, Kafka offsets and
+Bronze consumer lag, Parquet counts, MongoDB ping/query latency, frontend HTTP
+responses, and the time until a matching event is readable from MongoDB.
+
+The synthetic probe has a unique Kafka topic, MongoDB database and MinIO prefix.
+It runs the real gateway and the `market_1m` streaming query with a 10-second
+trigger and Spark `local[2]`, then the real Kafka-to-Bronze and Silver/Gold jobs.
+It does not publish production Lambda cutoffs. Temporary gateway/stream containers
+are removed on completion; the topic, database and Parquet output remain as audit
+evidence. It uses local port 18081 for the probe gateway.
+
+Percentiles use nearest rank. MongoDB visibility is polled every 100 ms and
+includes host/container networking and read time. Each event has a distinct
+symbol, so aggregate replacement cannot hide an earlier sample. All missing
+events and uninitialized offsets are recorded explicitly. Kafka offsets older
+than the log start are reported separately from readable backlog. Spark source
+lag is derived from persisted query end offsets, since Spark tracks its offsets
+in checkpoints rather than committing the Bronze consumer group.
+
+Bronze counts cover all retained landed runs; existing Silver/Gold counts cover
+only the latest completed batch snapshot. Gold has multiple aggregation grains,
+so its row count is not a count of source events. The benchmark is one bounded
+burst on shared local services, not a sustained-load capacity measurement.
+Frontend measurements cover HTTP responses in Vite development mode, with the
+first request reported separately. Browser rendering and an authenticated
+dashboard data fetch require a separate measurement; a 401 response never proves
+successful data delivery. Existing exporters expose cumulative duration and
+latest gauges, so continuous P95 charts still require histogram instrumentation.
+
+See [the 13 December measurement](../docs/evidence/pipeline-measurement-2026-12-13.md)
+and its raw JSON for measured values and limitations.
+
 ## Kubernetes deployment
 
 Create the real secrets file, then provision the dashboard ConfigMap from the tracked JSON before applying `monitoring.yaml`:

@@ -9,6 +9,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "benchmark:pipeline": "node tests/performance/run_pipeline_benchmark.mjs",
     "format": "prettier --write ."
   },
   "dependencies": {
