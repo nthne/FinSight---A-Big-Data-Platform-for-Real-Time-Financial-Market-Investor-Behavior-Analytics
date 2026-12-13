@@ -1,0 +1,31 @@
+{
+  "incident": "btc-eth-dual-collector-20261214",
+  "scope": {
+    "start_utc": "2026-12-13T18:05:00Z",
+    "end_exclusive_utc": "2026-12-13T19:58:00Z",
+    "source": "coingecko",
+    "symbols": [
+      "BTC",
+      "ETH"
+    ]
+  },
+  "backup": "finsight_quality_audit.btc_eth_fx_20261214",
+  "review": {
+    "BTC": {
+      "total": 129,
+      "reference_consistent": 23,
+      "unverified_fx": 106
+    },
+    "ETH": {
+      "total": 129,
+      "reference_consistent": 23,
+      "unverified_fx": 106
+    }
+  },
+  "verified": {
+    "backup_count": 258,
+    "flagged_count": 258,
+    "changed_price_volume_timestamp_count": 0
+  },
+  "method": "Conservative quarantine based on paired fractional timestamp and reference price grid; no exact old FX reconstruction. Null status denotes unreviewed. No raw data deletion or repricing."
+}

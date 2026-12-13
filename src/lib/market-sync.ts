@@ -118,6 +118,7 @@ export async function subscribeToMarketData(onUpdate: (snapshots: MarketSnapshot
 export async function loadMarketPriceHistory(
   symbol: string,
   points = 120,
+  includeUnverifiedFx = false,
 ): Promise<MarketHistoryPoint[]> {
   const { data: asset, error: assetError } = await supabase
     .from("market_assets")
@@ -128,12 +129,15 @@ export async function loadMarketPriceHistory(
   if (assetError) throw new Error(assetError.message);
   if (!asset?.asset_id) return [];
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("market_prices")
     .select("timestamp, close_price, volume")
-    .eq("asset_id", asset.asset_id)
-    .order("timestamp", { ascending: false })
-    .limit(points);
+    .eq("asset_id", asset.asset_id);
+  if (!includeUnverifiedFx && ["BTC", "ETH"].includes(symbol.toUpperCase())) {
+    // NULL is unreviewed, not certified; only explicitly quarantined rows are excluded.
+    query = query.or("fx_quality_status.is.null,fx_quality_status.neq.unverified_fx");
+  }
+  const { data, error } = await query.order("timestamp", { ascending: false }).limit(points);
 
   if (error) throw new Error(error.message);
 
@@ -175,5 +179,5 @@ function buildSnapshot(latest: PriceRow, asset?: AssetRow): MarketSnapshot | nul
 function formatHistoryTick(timestamp: string, fallback: number) {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return fallback;
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 }

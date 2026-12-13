@@ -60,8 +60,10 @@ function AssetDetail() {
   const marketVersion = useTradingStore((s) => s.marketVersion);
   const [qty, setQty] = useState(10);
   const [history, setHistory] = useState<MarketHistoryPoint[]>([]);
+  const [includeUnverifiedFx, setIncludeUnverifiedFx] = useState(false);
   const assetSymbol = asset?.symbol;
   const assetClass = asset?.class;
+  const hasFxIncident = assetSymbol === "BTC" || assetSymbol === "ETH";
 
   const data = history;
   const peers = useMemo(() => {
@@ -77,7 +79,8 @@ function AssetDetail() {
       setHistory([]);
       return;
     }
-    loadMarketPriceHistory(assetSymbol)
+    setHistory([]);
+    loadMarketPriceHistory(assetSymbol, 120, includeUnverifiedFx)
       .then((rows) => {
         if (!cancelled) setHistory(rows);
       })
@@ -88,7 +91,7 @@ function AssetDetail() {
     return () => {
       cancelled = true;
     };
-  }, [assetSymbol, marketVersion]);
+  }, [assetSymbol, marketVersion, includeUnverifiedFx]);
 
   if (!asset) {
     return (
@@ -147,7 +150,15 @@ function AssetDetail() {
                 </span>
                 <span className="text-xs text-muted-foreground">{asset.currency === "PTS" ? "Index points" : asset.currency}</span>
               </div>
-              <div className="h-72 -ml-5">
+              {hasFxIncident && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{includeUnverifiedFx ? "Raw observations, including unverified FX records." : "Quality-filtered history: flagged FX records excluded; other history may be unreviewed."}</span>
+                  <Button variant="outline" size="sm" onClick={() => setIncludeUnverifiedFx(v => !v)}>
+                    {includeUnverifiedFx ? "Quality-filtered view" : "Show raw history"}
+                  </Button>
+                </div>
+              )}
+              <div className="h-72">
                 {data.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={data}>
@@ -173,7 +184,8 @@ function AssetDetail() {
                         tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                         axisLine={false}
                         tickLine={false}
-                        width={60}
+                        width={100}
+                        tickFormatter={(value) => Number(value).toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 })}
                         domain={["auto", "auto"]}
                       />
                       <YAxis
@@ -182,7 +194,8 @@ function AssetDetail() {
                         tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                         axisLine={false}
                         tickLine={false}
-                        width={30}
+                        width={58}
+                        tickFormatter={(value) => Number(value).toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })}
                       />
                       <Tooltip
                         contentStyle={{
@@ -195,7 +208,7 @@ function AssetDetail() {
                       <Bar yAxisId="v" dataKey="v" fill="var(--color-muted)" />
                       <Area
                         yAxisId="p"
-                        type="monotone"
+                        type="linear"
                         dataKey="p"
                         stroke="var(--color-chart-1)"
                         strokeWidth={2}

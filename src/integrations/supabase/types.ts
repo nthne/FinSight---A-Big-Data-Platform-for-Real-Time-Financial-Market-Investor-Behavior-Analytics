@@ -388,6 +388,7 @@ export type Database = {
           asset_id: string;
           close_price: number;
           created_at: string;
+          fx_quality_status: string | null;
           high_price: number | null;
           low_price: number | null;
           open_price: number | null;
@@ -400,6 +401,7 @@ export type Database = {
           asset_id: string;
           close_price: number;
           created_at?: string;
+          fx_quality_status?: string | null;
           high_price?: number | null;
           low_price?: number | null;
           open_price?: number | null;
@@ -412,6 +414,7 @@ export type Database = {
           asset_id?: string;
           close_price?: number;
           created_at?: string;
+          fx_quality_status?: string | null;
           high_price?: number | null;
           low_price?: number | null;
           open_price?: number | null;

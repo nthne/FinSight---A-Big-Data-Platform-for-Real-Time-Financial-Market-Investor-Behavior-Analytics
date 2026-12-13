@@ -404,3 +404,17 @@ Deploy the hosted market-refresh Edge Function with its analytics.ts and
 market-policy.ts dependencies. Changing the reference deliberately requires
 coordinating the hosted function, local collector and Spark replay/lineage
 policy, not changing one live environment independently.
+
+### BTC/ETH FX incident quarantine (2026-12-14)
+
+The hosted database migration btc_eth_fx_incident_quarantine backs up 258
+CoinGecko rows from 01:05–02:58 ICT on December 14 into the restricted schema
+finsight_quality_audit.btc_eth_fx_20261214. 46 match the paired local collector
+signature and 212 lack verified FX provenance. This is a conservative review,
+not independent validation of prices or a claim that every quarantined row is
+incorrect. No original prices, volumes, timestamps or IDs were changed.
+The asset history UI excludes only explicitly flagged unverified_fx rows by
+default and offers a raw view. NULL status means unreviewed. No effect on Bronze,
+MongoDB historical audit or existing replay evidence. The frontend image needs
+rebuilding to use the filter. Rollback of the display filter is the raw view;
+retain the audit backup and labels for traceability.
