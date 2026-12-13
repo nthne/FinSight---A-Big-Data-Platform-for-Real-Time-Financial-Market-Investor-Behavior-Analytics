@@ -74,6 +74,9 @@ def test_long_running_workloads_have_readiness_and_liveness_probes():
         for container in pod_spec["containers"]:
             assert "readinessProbe" in container, (path, document["metadata"]["name"], container["name"])
             assert "livenessProbe" in container, (path, document["metadata"]["name"], container["name"])
+            for name in ("startupProbe", "readinessProbe", "livenessProbe"):
+                command = container.get(name, {}).get("exec", {}).get("command", [])
+                assert all(isinstance(argument, str) for argument in command), (path, name, command)
 
 
 def test_required_services_and_persistent_boundaries_exist():
@@ -103,6 +106,17 @@ def test_stream_uses_persistent_s3a_checkpoints_and_stable_lineage():
     deployment = keyed[("Deployment", "finsight-speed-layer")]
     assert deployment["spec"]["replicas"] == 1
     assert deployment["spec"]["strategy"]["type"] == "Recreate"
+
+
+def test_ingestion_stream_and_batch_use_the_same_symbol_allowlist():
+    config = keyed_documents()
+    ingestion = config[("ConfigMap", "finsight-ingestion-config")]["data"]
+    platform = config[("ConfigMap", "finsight-platform-config")]["data"]
+    batch = json.loads(config[("ConfigMap", "finsight-batch-config")]["data"]["batch-config.json"])
+    symbols = set(ingestion["KNOWN_ASSET_SYMBOLS"].split(","))
+    assert symbols == set(platform["KNOWN_ASSET_SYMBOLS"].split(","))
+    assert symbols == set(batch["known_asset_symbols"])
+    assert {"VNINDEX", "VN30"} <= symbols
 
 
 def test_example_secret_contains_placeholders_not_live_values():

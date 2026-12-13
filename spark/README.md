@@ -188,3 +188,18 @@ python -m pytest spark/tests/test_advanced_analytics.py -v
 
 The test implementation and pending verification items are tracked in
 `docs/evidence/advanced-analytics.md`.
+## Milestone optimizer checks
+
+Install the optional Pandas dependency and run the local experiment:
+
+```bash
+python -m pip install -e '.[milestone]'
+python -m spark.jobs.batch.milestone_checks
+```
+
+The experiment registers a grouped aggregate UDF in Spark SQL, checks its
+weighted volatility against the native aggregation and compares a three-table
+join with CBO disabled and enabled. The fixture is synthetic. Both CBO variants
+use the same tables and column statistics, with AQE and automatic broadcasting
+disabled. The JSON results include the physical and logical plans, row counts,
+and a checksum from the joined quote IDs.

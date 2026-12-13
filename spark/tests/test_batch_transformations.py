@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 import math
 import platform
+import re
 
 import pytest
 from pyspark.sql import functions as F
@@ -72,6 +73,26 @@ def test_date_range_keeps_malformed_rows_for_quality_rejection(spark):
         in_range["event_id"],
         unknown_date["event_id"],
     }
+
+
+@pytest.mark.skipif(
+    platform.system() == "Windows",
+    reason="Hadoop local writes on Windows require winutils.exe",
+)
+def test_trusted_bronze_date_range_prunes_other_parquet_partitions(spark, tmp_path):
+    path = str(tmp_path / "bronze")
+    frame = spark.createDataFrame(
+        [("in", "2026-10-05"), ("out", "2026-10-06")], ["event_id", "event_date"]
+    )
+    frame.write.partitionBy("event_date").parquet(path)
+    bronze = spark.read.parquet(path).withColumn("event_date", F.col("event_date").cast("string"))
+    selected = _filter_bronze_date_range(
+        bronze, date(2026, 10, 5), date(2026, 10, 5), trust_partition_dates=True
+    )
+    assert [row.event_id for row in selected.collect()] == ["in"]
+    plan = selected._jdf.queryExecution().executedPlan().toString()
+    partition_filters = re.search(r"PartitionFilters: \[([^\]]*)\]", plan)
+    assert partition_filters and "2026-10-05" in partition_filters.group(1)
 
 
 def test_market_time_series_and_daily_reference_values(spark):

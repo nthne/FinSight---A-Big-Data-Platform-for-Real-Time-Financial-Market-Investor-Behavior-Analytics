@@ -87,7 +87,8 @@ def build_serving_frames(silver: DataFrame, portfolio_outputs: dict[str, DataFra
 
 
 def _closed_cutoff(moment: datetime, granularity: str) -> datetime:
-    moment = moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
+    # Spark collects naive TimestampType values in the driver's local zone.
+    moment = moment.astimezone(UTC)
     if granularity == "1d":
         return moment.replace(hour=0, minute=0, second=0, microsecond=0)
     if granularity == "5m":

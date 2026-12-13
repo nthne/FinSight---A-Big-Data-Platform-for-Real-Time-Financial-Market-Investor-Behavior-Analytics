@@ -1,0 +1,105 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=21mm]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setcounter{page}{21}
+
+\begin{document}
+{\LARGE\bfseries Milestone Validation Addendum}\par
+{\large FinSight Project Team \hfill 12 December 2026}
+\vspace{5pt}
+\hrule
+\vspace{5pt}
+
+This addendum records checks from \path{myanh/milestone-completion}, based
+on commit \texttt{12b96e4}. The November benchmark and 11 December Supabase
+audit in the original report remain the historical baseline. Reproduction notes
+are in \path{docs/evidence/milestone-validation-2026-12-12.md}.
+
+\section*{Spark experiments}
+
+A SQL-registered grouped Pandas aggregate UDF matched the native weighted
+volatility calculation on a local fixture (0.06731456008918131). It returned null
+for a group with no valid returns. The Batch pipeline uses the native expression.
+
+Spark 4.0.4 in \texttt{local[2]} ran the same three-table join with identical
+column statistics, AQE disabled and automatic broadcasting disabled. Both
+variants produced 25,000 rows and a sum of quote IDs of 625,000,000.
+
+\begin{tabularx}{\linewidth}{@{}lXrr@{}}
+\toprule
+CBO & First join & Estimated size & Elapsed time \\
+\midrule
+Off & Quotes and assets & 2.4 TiB & 11.836 s \\
+On & Quotes and filtered venues & 807.1 KiB & 3.574 s \\
+\bottomrule
+\end{tabularx}
+
+The size figures are optimizer estimates. Each variant ran once, with CBO off
+first. Timings may reflect JVM or filesystem warm-up.
+
+The Batch CLI provides \path{--trust-partition-dates} for range reads from
+Bronze written with validated UTC dates. This applies a predicate to the
+Parquet partition column. The test selected one of two partitions and verified
+\texttt{PartitionFilters} in the executed plan. The default date filter
+retains mismatched partition metadata for quality reporting.
+
+\section*{Replay and serving}
+
+New replay cursors include KBS for VNINDEX and VN30 in index points (PTS).
+The gateway, Bronze, Streaming and Kubernetes Batch paths share the same
+symbol allowlist. Legacy replay cursors keep their original source set.
+
+Section 7.2 describes the nightly Kubernetes publisher, which subtracts its
+default ten-minute settling interval before rounding the cutoff. The direct
+Batch publishing option rounds the newest event time. Both paths publish
+the cutoff after the serving writes complete. In the direct publisher,
+converting the driver-local Spark timestamp to UTC corrected a seven-hour
+cutoff error on the Vietnam test host. The regression test passed.
+
+The aggregate snapshot in \path{docs/evidence/evidence_snapshot.csv} was
+transcribed from Tables 3 and 13. Its replay count reflects the old source
+allowlist at the time of the audit.
+
+\section*{Operational verification}
+
+The ingestion, storage, serving, data-quality and platform suites passed
+68 tests with MongoDB available. The focused Spark range tests passed separately.
+Prometheus rule tests passed for gateway and MongoDB alert onset and clearing.
+A local MongoDB backup rehearsal restored two fixture documents into a
+separate database and confirmed identical contents. The Kubernetes 1.34 API
+accepted the workload manifests in server dry runs after fixing the MongoDB
+probe commands.
+
+\clearpage
+\section*{Local pipeline demonstration}
+
+The fixture contained two public BTC/VND observations from CoinGecko and one
+simulated trade. The gateway acknowledged all three IDs. The Kafka consumer
+landed all three in local Bronze Parquet, with market quote offsets 0 and 1 and
+trade offset 0 in their respective topic partitions. Spark Batch read that
+Parquet, preserved all three event IDs in Silver and rejected zero rows.
+The one-minute MongoDB upsert matched the existing document on rerun.
+
+After applying the UTC fix, the direct publisher wrote the closed BTC market
+window and latest quote into a fresh MongoDB fixture. The one-minute cutoff
+was 15:32 UTC on 12 December 2026. The production frontend build completed.
+The local Analytics API returned the expected latest quote and historical
+close. The dashboard used an authentication fixture.
+
+\begin{center}
+\includegraphics[width=\linewidth]{docs/evidence/milestone-dashboard-local.png}
+\textbf{Figure A1.} FinSight on localhost with the stored CoinGecko quote
+and the closed Batch window.
+\end{center}
+
+The full hosted Supabase replay, integrated Kubernetes deployment and
+one-versus-three-executor comparison remain unverified. The local kind
+control plane timed out while images were being loaded. The runtime checks
+used a small local sample and do not measure distributed performance.
+
+\end{document}

@@ -21,7 +21,8 @@ data:
     {
       "market_rolling_rows": 5,
       "known_asset_symbols": ["AAPL", "ACB", "AMZN", "BID", "BTC", "CTG", "ETH", "FPT", "GAS", "GLD", "GOLD",
-                              "GOOGL", "HPG", "MSFT", "MWG", "NASDAQ", "NVDA", "TSLA", "VCB", "VHM", "VIC", "VNM"],
+                              "GOOGL", "HPG", "MSFT", "MWG", "NASDAQ", "NVDA", "TSLA", "VCB", "VHM", "VIC", "VNM",
+                              "VN30", "VNINDEX"],
       "outlier_window_rows": 20,
       "outlier_threshold": 5.0,
       "outlier_min_history": 5,

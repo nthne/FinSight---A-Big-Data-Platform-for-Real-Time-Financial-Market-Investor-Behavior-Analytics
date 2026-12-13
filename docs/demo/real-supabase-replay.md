@@ -1,6 +1,6 @@
 # Real-data FinSight pipeline experiment
 
-This path replays *stored provider-labeled market-price rows* from the team's Supabase project. It filters sources to `coingecko`, `yahoo`, `alpha_vantage`, `stooq`; **no synthetic events** are generated, and `simulated_index` is excluded.
+This path replays *stored provider-labeled market-price rows* from the team's Supabase project. New replay cursors include `coingecko`, `yahoo`, `alpha_vantage`, `stooq` and `kbs`. KBS records for VNINDEX and VN30 retain their `PTS` units. Use a new cursor and isolated pipeline to include KBS when moving from a legacy cursor. Existing cursors retain their original date range and source set.
 
 The script reads `market_prices` using stable keyset pagination on `(timestamp, price_id)`, joins the cached `market_assets` catalog, builds contract-1.0.0 market_quote events with deterministic IDs, validates each event, and sends it through the existing ingestion gateway. A durable cursor tracks acknowledged rows and enables resume.
 

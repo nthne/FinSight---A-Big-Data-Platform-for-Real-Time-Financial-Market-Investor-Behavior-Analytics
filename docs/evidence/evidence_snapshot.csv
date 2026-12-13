@@ -1,0 +1,21 @@
+metric,scope,value,unit,date_ict,report_table
+market_price_rows,CoinGecko,533843,rows,2026-12-11,3
+market_price_rows,Yahoo,11036,rows,2026-12-11,3
+market_price_rows,KBS,48,rows,2026-12-11,3
+market_price_rows,Alpha Vantage,18,rows,2026-12-11,3
+market_price_rows,total,544945,rows,2026-12-11,3
+public_table_rows,total,545406,rows,2026-12-11,13
+eligible_replay_rows,historical source allowlist,544897,rows,2026-12-11,13
+active_assets,total,24,assets,2026-12-11,13
+new_prices,last 24 hours,2813,rows,2026-12-11,13
+new_prices,last 7 days,19597,rows,2026-12-11,13
+database_size,total,383.19,MiB,2026-12-11,13
+market_table_and_indexes_size,total,267.00,MiB,2026-12-11,13
+profiles,total,7,rows,2026-12-11,13
+portfolio_snapshots,total,135,rows,2026-12-11,13
+user_action_logs,total,113,rows,2026-12-11,13
+orders,total,33,rows,2026-12-11,13
+transactions,total,8,rows,2026-12-11,13
+duplicate_composite_keys,total,0,groups,2026-12-11,13
+nonpositive_or_null_close,total,0,rows,2026-12-11,13
+negative_volume,total,0,rows,2026-12-11,13
