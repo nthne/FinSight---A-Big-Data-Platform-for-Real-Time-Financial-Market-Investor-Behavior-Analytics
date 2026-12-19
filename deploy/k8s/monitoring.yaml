@@ -24,6 +24,11 @@ data:
         metrics_path: /api/metrics
         static_configs:
           - targets: ["finsight-app:80"]
+      - job_name: finsight-demo-pushgateway
+        honor_labels: true
+        scrape_interval: 5s
+        static_configs:
+          - targets: ["finsight-demo-pushgateway:9091"]
       - job_name: kafka-exporter
         static_configs:
           - targets: ["kafka-exporter:9308"]
@@ -344,4 +349,58 @@ spec:
     - name: metrics
       port: 9308
       targetPort: metrics
-
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finsight-demo-pushgateway
+  namespace: finsight
+  labels:
+    app.kubernetes.io/part-of: finsight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: finsight-demo-pushgateway
+  template:
+    metadata:
+      labels:
+        app: finsight-demo-pushgateway
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: pushgateway
+          image: prom/pushgateway:v1.11.3
+          ports:
+            - name: http
+              containerPort: 9091
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: finsight-demo-pushgateway
+  namespace: finsight
+spec:
+  selector:
+    app: finsight-demo-pushgateway
+  ports:
+    - name: http
+      port: 9091
+      targetPort: http

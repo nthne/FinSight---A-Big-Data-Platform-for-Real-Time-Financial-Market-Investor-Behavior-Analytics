@@ -433,6 +433,22 @@ def run_batch(
         spark.createDataFrame([(json.dumps(metadata, sort_keys=True),)], ["value"]).write.mode(
             "overwrite"
         ).text(metadata_path)
+        # Direct --publish-mongo must expose the same monitoring record as
+        # the scheduled batch_views publisher (including full replay audits).
+        if mongo_uri and serving is not None:
+            from serving.mongo_sink import record_batch_metrics, shared_client
+
+            record_batch_metrics(
+                shared_client(mongo_uri)[mongo_database]["pipeline_quality_metrics"],
+                kind="batch_run", query_name="market_batch", run_id=run_id, batch_id=0,
+                values={
+                    "completed_at": datetime.fromisoformat(metadata["completed_at"].replace("Z", "+00:00")),
+                    **{key: metadata[key] for key in (
+                        "duration_seconds", "input_rows", "silver_rows",
+                        "rejected_rows", "price_outlier_rows",
+                    )},
+                },
+            )
         return metadata
     finally:
         silver.unpersist()
